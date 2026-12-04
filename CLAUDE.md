@@ -21,8 +21,9 @@ writes and maintains the code and answers for its quality.
 
 ### Milestones
 
-1. **0.1.0, built, in-game check pending**: both windows, item level, enchant text, missing
-   marker, log and `/jbcp dump`.
+1. **Done, seen in game 2026-12-04**: both windows, item level, enchant text, missing marker,
+   log and `/jbcp dump`. The owner judged the second layout pass (wider text, two-line wrap)
+   with "Looks good". Not released: the TOC still says `0.1.0-dev`.
 2. Settings in Blizzard's Settings panel: switches for the three texts, font size, which slots
    expect an enchant, marking below the level cap. The saved settings exist already (`Core.lua`).
 3. Release: `.pkgmeta` and packager, CurseForge project, screenshots, changelog, word lists for
