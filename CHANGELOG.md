@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 (2026-12-05)
+
+The first release.
 
 - Item level and enchant text next to each gear slot of the character pane and the inspect
   window.

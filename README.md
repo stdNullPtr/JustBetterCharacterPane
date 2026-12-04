@@ -19,8 +19,10 @@ only, where gear is kept long enough to enchant.
 
 ## Install
 
-When released: from CurseForge. Until then, copy the `JustBetterCharacterPane` folder of this
-repository into `World of Warcraft\_forever_\Interface\AddOns`.
+Download the zip of the latest version from the
+[releases page](https://github.com/stdNullPtr/JustBetterCharacterPane/releases) and unpack it
+into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder
+`JustBetterCharacterPane` sits there. A CurseForge page is on its way.
 
 ## Commands
 
