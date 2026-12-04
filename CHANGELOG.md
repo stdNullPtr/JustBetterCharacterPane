@@ -4,5 +4,9 @@
 
 - Item level and enchant text next to each gear slot of the character pane and the inspect
   window.
+- The item level is coloured by how high it is for the character's level, from grey through
+  white, green and blue to purple. `/jbcp color quality` uses the item's quality colour instead.
 - A red "No enchant" on items that could be enchanted in Forever and are not, at the level cap.
-- Commands: `/jbcp refresh`, `/jbcp log`, `/jbcp dump`.
+- A long enchant wraps onto a second line; an enchant with two effects lists both
+  ("+4 SP, +24 Armor").
+- Commands: `/jbcp color`, `/jbcp refresh`, `/jbcp log`, `/jbcp dump`.

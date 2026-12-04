@@ -23,7 +23,9 @@ writes and maintains the code and answers for its quality.
 
 1. **Done, seen in game 2026-12-04**: both windows, item level, enchant text, missing marker,
    log and `/jbcp dump`. The owner judged the second layout pass (wider text, two-line wrap)
-   with "Looks good". Not released: the TOC still says `0.1.0-dev`.
+   with "Looks good". Not released: the TOC still says `0.1.0-dev`. The owner then asked for
+   0.1.0 to be released and, in the same breath, for the item-level colour ramp. The ramp is
+   built and tested but **not yet seen in game**; the release waits for the owner's look at it.
 2. Settings in Blizzard's Settings panel: switches for the three texts, font size, which slots
    expect an enchant, marking below the level cap. The saved settings exist already (`Core.lua`).
 3. Release: `.pkgmeta` and packager, CurseForge project, screenshots, changelog, word lists for
@@ -76,18 +78,24 @@ All from the repo root (`powershell -NoProfile -ExecutionPolicy Bypass -File ...
 | `tools/setup.ps1` | Download pinned tools into `tools/bin` and `tools/vendor`, set the git hook path. Run once per clone. |
 | `tools/check.ps1` | Format check, lint, type check, tests. `-Fix` reformats. |
 | `tools/link.ps1` | Junction `AddOns\JustBetterCharacterPane` -> `JustBetterCharacterPane/`. `-Remove` undoes it. |
+| `tools/package.ps1` | Build the release zip in `dist/` from the TOC's version. |
 | `luajit tools/gen-globals.lua` | Regenerate `.luacheck-wow.lua` after changing the pinned API-list commit. |
 | `luajit tools/saved.lua log [n]` | Read the addon's log from the game's saved file. |
 | `luajit tools/saved.lua debug` | Read the slot dumps: slot positions, item strings, tooltip lines, text shown. |
 
-In game: `/jbcp` (help), `/jbcp log [n]`, `/jbcp refresh`, `/jbcp dump`.
+In game: `/jbcp` (help), `/jbcp color level` or `quality`, `/jbcp log [n]`, `/jbcp refresh`,
+`/jbcp dump`.
 
 ## Layout
 
 - `JustBetterCharacterPane/` is the addon and the junction target. Only files the game needs.
   - `Core.lua`: start-up, saved data and default settings, `ns.On`, `ns.Command`, `ns.Safe`
     (every entry point runs through it; an error is logged once, never raised into Blizzard's code).
-  - `ItemLink.lua`, `EnchantText.lua`, `Rules.lua`, `Log.lua`: pure.
+  - `ItemLink.lua`, `EnchantText.lua`, `Rules.lua`, `LevelColor.lua`, `Log.lua`: pure.
+    `LevelColor` is the ramp for the item level's colour: item level minus the wearer's level,
+    blended through the client's five quality colours (grey at -15, white -10, green -5, blue 0,
+    purple +10 and above). The owner asked for it ("from how shitty the item is up to some
+    darkish purple", as GearScore-style addons do); the quality colour stays available.
   - `Gear.lua`: reads one equipped item. `Pane.lua`: the text next to the slots, for both windows.
   - `Debug.lua`: the dump. `Locales/enUS.lua`: all text and the word list for shortening.
 - `tests/`: `*_spec.lua`, run by `tests/run.lua`. `fake_game.lua` is the stand-in client.
@@ -167,6 +175,20 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
   terms still let anyone view and fork a public repository on GitHub itself; the licence says so.
   The addon itself must stay free of charge under Blizzard's policy.
 - `## Version` in the TOC carries `-dev` between releases. Keep `CHANGELOG.md` current.
+- The listing text for CurseForge is [docs/curseforge.md](docs/curseforge.md): change it there
+  first.
+- A release, in order:
+  1. The owner has seen the build in game and said so. Never tag on tests alone.
+  2. TOC `## Version` to the release number; in `CHANGELOG.md` the "Unreleased" heading becomes
+     the version and date. `tools/check.ps1`, commit.
+  3. `tools/package.ps1` writes `dist/JustBetterCharacterPane-<version>.zip` (the addon folder
+     alone; it refuses a `-dev` version).
+  4. Tag `v<version>`, push the tag, `gh release create` with the zip and the changelog section.
+  5. The zip goes to CurseForge. By hand until the project id and an API token exist; then wire
+     the BigWigs packager (v2.7.0 knows Forever: interface 16xxx, TOC suffix `_Camelot`) with
+     `## X-Curse-Project-ID` in the TOC and the token as a repository secret.
+  6. TOC `## Version` to the next number with `-dev`, commit, so the owner's linked copy logs
+     again.
 
 ## Git
 

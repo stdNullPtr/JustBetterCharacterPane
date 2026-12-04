@@ -5,15 +5,14 @@ inspect window what they do not show, and changes nothing else about them.
 
 Next to each gear slot:
 
-- the **item level**, in the colour of the item's quality;
-- the **enchant** in short text: "Crusader", "+7 Sta", "+6 SP";
+- the **item level**, coloured by how good the item is for the character's level: grey for gear
+  long outgrown, through white, green and blue, up to purple for the best;
+- the **enchant** in short text: "Crusader", "+7 Sta", "+4 SP, +24 Armor";
 - a red **No enchant** where Forever allows an enchant and the item has none. This covers what
   is new in Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
 
 The window keeps its look, its size and its tabs. Missing enchants are marked at the level cap
 only, where gear is kept long enough to enchant.
-
-> Status: in development, not released yet.
 
 ## Install
 
@@ -25,6 +24,8 @@ repository into `World of Warcraft\_forever_\Interface\AddOns`.
 | Command | What it does |
 |---|---|
 | `/jbcp` | Lists the commands |
+| `/jbcp color quality` | Colours item levels by the item's quality instead |
+| `/jbcp color level` | Colours item levels by how high they are for the character (default) |
 | `/jbcp refresh` | Reads every slot again |
 | `/jbcp log [n]` | Shows the addon's last log lines |
 | `/jbcp dump` | Saves what the game reports for every slot, for a bug report |

@@ -42,7 +42,6 @@ t.test("the character pane shows item level and enchant next to each slot", func
     t.equal(head.level, "62", "head level")
     t.equal(head.enchant, "No enchant", "head enchant")
     t.equal(head.enchantColor[1] > head.enchantColor[2], true, "missing enchant is red")
-    t.equal(head.levelColor[1], 0.4, "level takes the item quality colour")
 
     local neck = game.shown("CharacterNeckSlot")
     t.equal(neck.enchant, "+6 SP", "neck enchant")
@@ -65,6 +64,42 @@ t.test("the character pane shows item level and enchant next to each slot", func
     local empty = game.shown("CharacterChestSlot")
     t.equal(empty.level, "", "empty slot level")
     t.equal(empty.enchant, "", "empty slot enchant")
+    noErrors(game)
+end)
+
+-- The stand-in's colour for quality q is { q / 10, 0.5, 0.5 }, so the red part tells where on the
+-- ramp from poor (0.0) to epic (0.4) an item level landed.
+local function redOf(game, buttonName)
+    return math.floor(game.shown(buttonName).levelColor[1] * 1000 + 0.5) / 1000
+end
+
+t.test("the item level is coloured by how high it is for the character's level", function()
+    local game = dressedGame()
+    local ns = game.load()
+    game.window("Character"):Show()
+    t.equal(redOf(game, "CharacterHeadSlot"), 0.32, "level 62 at 60: a fifth of the way from rare to epic")
+    t.equal(redOf(game, "CharacterFinger0Slot"), 0.3, "level 60 at 60: rare")
+    t.equal(redOf(game, "CharacterMainHandSlot"), 0.04, "level 47 at 60: between poor and common")
+    t.equal(redOf(game, "CharacterRangedSlot"), 0.2, "level 55 at 60: uncommon")
+
+    local slash = game.env.SlashCmdList.JUSTBETTERCHARACTERPANE
+    slash("color quality")
+    t.equal(ns.db.settings.levelColor, "quality", "saved setting")
+    t.equal(redOf(game, "CharacterHeadSlot"), 0.4, "the epic head by its quality")
+    t.equal(redOf(game, "CharacterMainHandSlot"), 0.3, "the rare weapon by its quality")
+    slash("color nonsense")
+    t.equal(ns.db.settings.levelColor, "quality", "an unknown choice changes nothing")
+    slash("color level")
+    t.equal(redOf(game, "CharacterHeadSlot"), 0.32, "back to the level colours")
+    noErrors(game)
+end)
+
+t.test("without the character's level the item level falls back to the quality colour", function()
+    local game = dressedGame()
+    game.levels.player = game.SECRET
+    game.load()
+    game.window("Character"):Show()
+    t.equal(redOf(game, "CharacterMainHandSlot"), 0.3, "the rare weapon by its quality")
     noErrors(game)
 end)
 

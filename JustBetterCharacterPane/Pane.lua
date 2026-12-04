@@ -2,7 +2,7 @@
 -- window. Blizzard's frames are left as they are: each slot only gets two text lines of ours.
 local _, ns = ...
 
-local L, Gear, Rules = ns.L, ns.Gear, ns.Rules
+local L, Gear, Rules, LevelColor = ns.L, ns.Gear, ns.Rules, ns.LevelColor
 
 -- Where the text sits relative to its slot. Both windows have the same arrangement: a column of
 -- slots on each side of the model with room towards the middle, and the weapons in a row below.
@@ -176,16 +176,18 @@ end
 
 local maxLevel
 local info = {} -- reused for every read
+-- The five colours an item level blends through, worst to best: the client's own quality colours,
+-- which follow what the player set up in the game's options.
+local palette = LevelColor.STANDARD
 
-local function flagsMissing(unit, settings)
+local function flagsMissing(unitLevel, settings)
     if not settings.flagMissing then
         return false
     end
     if settings.flagBelowMaxLevel then
         return true
     end
-    local level = Gear.unitLevel(unit)
-    return level ~= nil and level >= maxLevel
+    return unitLevel ~= nil and unitLevel >= maxLevel
 end
 
 local refreshPane
@@ -224,6 +226,7 @@ local function show(pane, widget, force)
     end
 
     local settings = ns.db.settings
+    local unitLevel = Gear.unitLevel(unit)
     local levelText = ""
     if settings.showItemLevel and info.itemLevel then
         levelText = tostring(info.itemLevel)
@@ -233,7 +236,7 @@ local function show(pane, widget, force)
         if info.enchantId then
             enchantText = info.enchantShort or L.ENCHANTED
         elseif
-            flagsMissing(unit, settings)
+            flagsMissing(unitLevel, settings)
             and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole, settings.slots)
         then
             enchantText, color = L.NO_ENCHANT, MISSING_COLOR
@@ -242,7 +245,10 @@ local function show(pane, widget, force)
 
     widget.level:SetText(levelText)
     local red, green, blue = 1, 1, 1
-    if info.quality then
+    if settings.levelColor == "level" and unitLevel and info.itemLevel then
+        -- How high the item is for its wearer. The slot's border already shows the quality.
+        red, green, blue = LevelColor.blend(info.itemLevel - unitLevel, palette)
+    elseif info.quality then
         -- The call returns a fourth value (a colour code) that must not reach SetTextColor.
         red, green, blue = C_Item.GetItemQualityColor(info.quality)
     end
@@ -349,6 +355,19 @@ ns.modules[#ns.modules + 1] = function()
     maxLevel = GetMaxLevelForPlayerExpansion()
     ns.log:info("pane", "level cap %s", tostring(maxLevel))
 
+    -- Qualities 0 to 4 are poor, common, uncommon, rare and epic in every version of the game.
+    local ownPalette = {}
+    for quality = 0, #LevelColor.LEADS - 1 do
+        local red, green, blue = C_Item.GetItemQualityColor(quality)
+        if not (red and green and blue) then
+            ownPalette = nil
+            ns.log:warn("pane", "no colour for quality %d from the client, using the standard colours", quality)
+            break
+        end
+        ownPalette[quality + 1] = { red, green, blue }
+    end
+    palette = ownPalette or LevelColor.STANDARD
+
     setUp(character, "PaperDollFrame", "PaperDollItemSlotButton_Update")
 
     -- The inspect window is a separate Blizzard addon that loads the first time it is needed.
@@ -382,5 +401,20 @@ ns.modules[#ns.modules + 1] = function()
     ns.Command("refresh", L.HELP_REFRESH, function()
         ns.RefreshAll()
         ns.Print(L.REFRESHED)
+    end)
+
+    ns.Command("color", L.HELP_COLOR, function(rest)
+        local choice = rest:lower()
+        if choice == "level" then
+            ns.Print(L.COLOR_BY_LEVEL)
+        elseif choice == "quality" then
+            ns.Print(L.COLOR_BY_QUALITY)
+        else
+            ns.Print(L.COLOR_USAGE)
+            return
+        end
+        ns.db.settings.levelColor = choice
+        ns.log:info("pane", "item level colour set to %s", choice)
+        ns.RefreshAll()
     end)
 end

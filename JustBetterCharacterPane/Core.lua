@@ -13,6 +13,9 @@ local DEFAULT_SETTINGS = {
     flagMissing = true,
     -- Below the level cap gear is replaced too fast to enchant, so the marker stays off there.
     flagBelowMaxLevel = false,
+    -- What colours the item level: "level" (how high it is for the wearer's level, grey up to
+    -- purple) or "quality" (the item's quality colour).
+    levelColor = "level",
     fontSize = 10,
     -- Slot kind -> boolean, replacing an entry of Rules.defaults.
     slots = {},

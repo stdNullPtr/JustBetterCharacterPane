@@ -10,6 +10,7 @@ Log.lua
 ItemLink.lua
 EnchantText.lua
 Rules.lua
+LevelColor.lua
 Core.lua
 Gear.lua
 Pane.lua
