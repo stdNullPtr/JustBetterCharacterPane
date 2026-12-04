@@ -36,14 +36,14 @@ writes and maintains the code and answers for its quality.
      The owner has not said anything about that window's placement.
    - The log of the approving session was not on disk when 0.1.0 was tagged; read afterwards,
      it is clean (no errors, no warnings).
-   - **After the release the owner changed his mind about the corner** (with a screenshot of
+   - **After the release the owner rejected the corner** (with a screenshot of
      "Item level 59.5" under Pawn's button): "hm no i dont like it, usually it sits good right
      on the left of the first trinket you know, right where the WOTLK gearscore addon was".
      Now, on both windows: the figure with a small grey "Item level" label under it, centred 63
      left of the first trinket, stacked around the slot's middle. The header-line placement is
      gone. **Not yet seen in game.** When approved it ships as 0.1.1, and that, not 0.1.0, is
-     the version for CurseForge. Lesson: he pictures this as the GearScore addon's badge, so
-     ask "where did GearScore have it" before placing anything of this kind.
+     the version for CurseForge. Lesson: the owner pictures this as the GearScore addon's badge,
+     so ask "where did GearScore have it" before placing anything of this kind.
    - Not on CurseForge yet: the owner creates the project (see "Release").
 2. Settings in Blizzard's Settings panel: switches for the texts, the colour choice, font size,
    which slots expect an enchant, marking below the level cap. The saved settings exist already
