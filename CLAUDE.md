@@ -26,9 +26,13 @@ writes and maintains the code and answers for its quality.
    with "Looks good". Not released: the TOC still says `0.1.0-dev`. The owner then asked for
    0.1.0 to be released and, in the same breath, for the item-level colour ramp (seen in game
    2026-12-04, working) and then for a total. The owner chose the **average item level** over a
-   GearScore-style sum ("Add it first"): it sits on the header line after Blizzard's level and
-   class text, in the ramp's colour. Built and tested but **not yet seen in game**; the release
-   waits for the owner's look at it.
+   GearScore-style sum ("Add it first"), in the ramp's colour. Claude first put it on the header
+   line; the owner, before seeing it: "Nah let's have it where the usual gearscore addon had it,
+   lower right looks pretty nice". So on the character pane it hangs below the second trinket,
+   under the spot where Pawn puts its button. The inspect window has no room there (38 below the
+   second trinket, taken by the ranged weapon's text and Pawn's button), so there it stays on the
+   header line; the owner has not ruled on that. Built and tested but **not yet seen in game**;
+   the release waits for the owner's look at it.
 2. Settings in Blizzard's Settings panel: switches for the three texts, font size, which slots
    expect an enchant, marking below the level cap. The saved settings exist already (`Core.lua`).
 3. Release: `.pkgmeta` and packager, CurseForge project, screenshots, changelog, word lists for
@@ -181,8 +185,11 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
 1. The hunter's layout: ammo slot shown, main hand 20 further left, scope text on the ranged slot.
 2. Is anything about worn gear Hidden in combat or in an instance?
 3. Are held-in-off-hand items really enchantable (the database has three "Enchant Off-Hand").
-4. Other addons put buttons on the pane (Pawn's sits below the second trinket). Long text on the
-   ranged slot could reach it.
+4. Other addons put buttons on the pane. Pawn (read in its code, 2026-12-05) hangs its button
+   from the second trinket's bottom right corner: 18 below and 4 to the right on Forever's
+   character pane, 8 below on the inspect window, about 43 x 21, and it parents the button to
+   `PaperDollItemsFrame` because the model covers `PaperDollFrame`'s own children. Long text on
+   the ranged slot could reach it.
 
 ## Release
 

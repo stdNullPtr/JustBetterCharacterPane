@@ -11,8 +11,8 @@ Next to each gear slot:
 - a red **No enchant** where Forever allows an enchant and the item has none. This covers what
   is new in Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
 
-And on the header line, after "Level 60 Paladin": the **average item level** of the worn gear,
-in the same colours.
+And the **average item level** of the worn gear, in the same colours: in the lower right corner
+of the character pane, and after "Level 44 Mage" on the inspect window.
 
 The window keeps its look, its size and its tabs. Missing enchants are marked at the level cap
 only, where gear is kept long enough to enchant.

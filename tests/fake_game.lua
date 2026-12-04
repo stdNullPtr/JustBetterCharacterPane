@@ -398,16 +398,18 @@ return function()
         }
     end
 
-    --- The addon's text on a window's header line: { text, color, point, parent }.
+    --- The addon's average item level text of a window: { text, color, point, parent }.
     function game.summary(prefix)
         local header = assert(env[prefix .. "LevelText"], "no header for " .. prefix)
-        -- The addon's text is anchored to the header, in a frame it added to the header's frame or
-        -- to the window's host.
+        local corner = env[prefix .. "Trinket1Slot"]
+        -- The text is anchored to the header or below the second trinket, in a frame the addon
+        -- added to the header's frame or to the window's host (which holds the slots here).
         local host = env[prefix == "Character" and "PaperDollFrame" or "InspectPaperDollFrame"]
         for _, parent in ipairs({ header.parent, host }) do
             for _, child in ipairs(parent.children) do
                 local text = child.fontStrings[1]
-                if text and text.points[1] and text.points[1][2] == header then
+                local anchor = text and text.points[1] and text.points[1][2]
+                if anchor and (anchor == header or anchor == corner) then
                     return { text = text.text, color = text.color, point = text.points[1], parent = parent }
                 end
             end

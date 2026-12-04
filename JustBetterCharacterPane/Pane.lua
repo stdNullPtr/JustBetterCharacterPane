@@ -37,10 +37,16 @@ local JUSTIFY = { RIGHT = "LEFT", LEFT = "RIGHT", TOP = "CENTER" }
 --
 -- Character pane: the columns' inner edges are 280 apart, and the weapon row lies below the
 -- wrist and trinket slots, so the outer weapons' text can run underneath those.
-local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125 }
+-- `averageBelow` puts the average item level in the pane's lower right corner, where gear score
+-- addons have always shown their number: `averageDrop` below the named slot, right edges in
+-- line. Below the second trinket there are 66 to the pane's bottom edge; Pawn, which many players
+-- run, hangs its button 18 to 39 below that slot, so 46 clears it and still leaves 9 to the edge.
+local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125, averageBelow = "Trinket1", averageDrop = 46 }
 -- Inspect window: the columns are 246 apart. Its weapon row sits between the wrist and trinket
 -- slots, 63 from each and half a slot lower. Text centred on an outer weapon would run into the
 -- wrist's or trinket's own text, so there it hangs from the slot's bottom edge, on one line.
+-- The lower right corner has no room for the average: 38 below the second trinket, taken by the
+-- ranged weapon's text and by Pawn's button. It goes on the header line instead.
 local INSPECT_LAYOUT = { column = 105, top = 120, weapon = 92, weaponAtBottom = true }
 
 -- Distance from the slot's edge: clear of the border art around the icon.
@@ -212,25 +218,13 @@ local function clear(widget)
 end
 
 -- Summary --------------------------------------------------------------------------------------
--- The average item level of the worn gear, on the header line after Blizzard's own text
--- ("Level 60 Paladin").
+-- The average item level of the worn gear: in the window's lower right corner where the layout
+-- has room for it, else on the header line after Blizzard's own text ("Level 44 Mage").
 
 -- Distance between the end of Blizzard's header text and ours.
 local HEADER_GAP = 8
 
-local function createSummary(pane, headerName)
-    local header = ns.Global(headerName)
-    if not header then
-        ns.log:warn("pane", "%s: header text %s not found, no average item level there", pane.name, headerName)
-        return
-    end
-    -- Our frame goes into the header's frame, so it hides when that does (the character pane can
-    -- show the pet instead). A layout frame sizes itself around its children, and ours must not
-    -- become one of them: there the window itself takes our frame.
-    local parent = header:GetParent()
-    if not parent or type(parent.Layout) == "function" then
-        parent = pane.host
-    end
+local function newSummary(parent)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetAllPoints(parent)
     local summary = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -238,7 +232,35 @@ local function createSummary(pane, headerName)
     if fontFile then
         summary:SetFont(fontFile, ns.db.settings.fontSize + 1, "OUTLINE")
     end
-    pane.header, pane.summary = header, summary
+    return summary
+end
+
+local function createSummary(pane, headerName)
+    local layout = pane.layout
+    for i = 1, #pane.widgets do
+        local button = pane.widgets[i].button
+        if pane.widgets[i].name == layout.averageBelow then
+            -- In the frame that holds the slots: it draws over the model and hides with the slots.
+            local summary = newSummary(button:GetParent() or pane.host)
+            summary:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -layout.averageDrop)
+            pane.summary = summary
+            return
+        end
+    end
+
+    local header = ns.Global(headerName)
+    if not header then
+        ns.log:warn("pane", "%s: header text %s not found, no average item level there", pane.name, headerName)
+        return
+    end
+    -- Our frame goes into the header's frame, so it hides when that does. A layout frame sizes
+    -- itself around its children, and ours must not become one of them: there the window itself
+    -- takes our frame.
+    local parent = header:GetParent()
+    if not parent or type(parent.Layout) == "function" then
+        parent = pane.host
+    end
+    pane.header, pane.summary = header, newSummary(parent)
 end
 
 --- The average over the worn items as the slots show them, and how many there are. Used when the
@@ -286,9 +308,12 @@ local function summarize(pane)
         red, green, blue = LevelColor.blend(average - unitLevel, palette)
     end
     summary:SetTextColor(red, green, blue)
-    -- Blizzard centres its header text whatever its length; ours starts where that ends.
-    summary:ClearAllPoints()
-    summary:SetPoint("LEFT", pane.header, "CENTER", pane.header:GetStringWidth() / 2 + HEADER_GAP, 0)
+    local header = pane.header
+    if header then
+        -- Blizzard centres its header text whatever its length; ours starts where that ends.
+        summary:ClearAllPoints()
+        summary:SetPoint("LEFT", header, "CENTER", header:GetStringWidth() / 2 + HEADER_GAP, 0)
+    end
 
     if ns.isDevBuild and pane.summaryTenths ~= tenths then
         ns.log:info(

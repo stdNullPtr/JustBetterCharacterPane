@@ -103,7 +103,7 @@ t.test("without the character's level the item level falls back to the quality c
     noErrors(game)
 end)
 
-t.test("the header line shows the game's average item level in the ramp's colour", function()
+t.test("the character pane shows the game's average item level in its lower right corner", function()
     local game = dressedGame()
     game.averages.player = 61.34
     game.load()
@@ -112,11 +112,12 @@ t.test("the header line shows the game's average item level in the ramp's colour
     local summary = game.summary("Character")
     t.equal(summary.text, "|cffb0b0b0Item level|r 61.3", "text")
     t.equal(math.floor(summary.color[1] * 1000 + 0.5) / 1000, 0.313, "1.34 above level 60: just past rare")
-    -- "Level 60 Paladin" is 16 characters of 6: our text starts 8 after its right end.
-    t.equal(summary.point[1], "LEFT", "our text's point")
-    t.equal(summary.point[3], "CENTER", "the header's point")
-    t.equal(summary.point[4], 56, "offset from the header's centre")
-    t.equal(summary.parent, game.env.CharacterLevelText.parent, "inside the header's frame, to hide with it")
+    t.equal(summary.point[1], "TOPRIGHT", "our text's point")
+    t.equal(summary.point[2], game.env.CharacterTrinket1Slot, "hung from the second trinket")
+    t.equal(summary.point[3], "BOTTOMRIGHT", "the slot's point")
+    t.equal(summary.point[4], 0, "right edges in line")
+    t.equal(summary.point[5], -46, "below Pawn's button")
+    t.equal(summary.parent, game.env.CharacterTrinket1Slot.parent, "in the frame that holds the slots")
 
     game.averages.player = 62.06
     game.fire("PLAYER_AVG_ITEM_LEVEL_UPDATE")
@@ -155,6 +156,11 @@ t.test("the inspect window shows the inspected player's average outside the head
 
     local summary = game.summary("Inspect")
     t.equal(summary.text, "|cffb0b0b0Item level|r 41.3", "text")
+    -- "Level 44 Mage" is 13 characters of 6: our text starts 8 after its right end.
+    t.equal(summary.point[1], "LEFT", "our text's point")
+    t.equal(summary.point[2], game.env.InspectLevelText, "on the header line")
+    t.equal(summary.point[3], "CENTER", "the header's point")
+    t.equal(summary.point[4], 47, "offset from the header's centre")
     t.equal(summary.parent, host, "in the window, not in the layout frame")
     t.equal(#game.env.InspectLevelText.parent.children, 1, "the layout frame keeps only its own text")
     noErrors(game)
