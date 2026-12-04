@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-Nothing yet.
+- The average item level now stands left of the first trinket on both windows, as a figure
+  with a small label under it, where gear score addons have always shown their number. (In
+  0.1.0 it was one line in the lower right corner of the character pane and on the header line
+  of the inspect window.)
 
 ## 0.1.0 (2026-12-05)
 

@@ -324,15 +324,6 @@ return function()
         local window = env.CreateFrame("Frame", prefix .. "Frame")
         local host = env.CreateFrame("Frame", hostName, window)
         host.shown = false
-        -- The header line. The character pane keeps it in a plain frame, the inspect window in a
-        -- layout frame that sizes itself around its children.
-        local headerFrame = env.CreateFrame("Frame", prefix .. "HeaderFrame", host)
-        if prefix == "Inspect" then
-            headerFrame.Layout = function() end
-        end
-        local header = headerFrame:CreateFontString()
-        header.text = prefix == "Character" and "Level 60 Paladin" or "Level 44 Mage"
-        env[prefix .. "LevelText"] = header
         for slot, id in pairs(SLOT_IDS) do
             if not (prefix == "Inspect" and slot == "Ammo") then
                 local button = env.CreateFrame("Button", prefix .. slot .. "Slot", host)
@@ -398,20 +389,25 @@ return function()
         }
     end
 
-    --- The addon's average item level text of a window: { text, color, point, parent }.
+    --- The addon's average item level of a window: the figure's { text, color, point }, the
+    --- label's text, colour and point, and the frame the addon put them in.
     function game.summary(prefix)
-        local header = assert(env[prefix .. "LevelText"], "no header for " .. prefix)
-        local corner = env[prefix .. "Trinket1Slot"]
-        -- The text is anchored to the header or below the second trinket, in a frame the addon
-        -- added to the header's frame or to the window's host (which holds the slots here).
-        local host = env[prefix == "Character" and "PaperDollFrame" or "InspectPaperDollFrame"]
-        for _, parent in ipairs({ header.parent, host }) do
-            for _, child in ipairs(parent.children) do
-                local text = child.fontStrings[1]
-                local anchor = text and text.points[1] and text.points[1][2]
-                if anchor and (anchor == header or anchor == corner) then
-                    return { text = text.text, color = text.color, point = text.points[1], parent = parent }
-                end
+        local slot = assert(env[prefix .. "Trinket0Slot"], "no first trinket for " .. prefix)
+        -- Figure and label are anchored to the first trinket, in a frame the addon added to the
+        -- frame that holds the slots.
+        local host = slot.parent
+        for _, child in ipairs(host.children) do
+            local figure, label = child.fontStrings[1], child.fontStrings[2]
+            if figure and label and figure.points[1] and figure.points[1][2] == slot then
+                return {
+                    text = figure.text,
+                    color = figure.color,
+                    point = figure.points[1],
+                    label = label.text,
+                    labelColor = label.color,
+                    labelPoint = label.points[1],
+                    parent = host,
+                }
             end
         end
         return nil

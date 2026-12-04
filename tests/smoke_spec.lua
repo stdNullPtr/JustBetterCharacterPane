@@ -103,46 +103,53 @@ t.test("without the character's level the item level falls back to the quality c
     noErrors(game)
 end)
 
-t.test("the character pane shows the game's average item level in its lower right corner", function()
+t.test("the average item level stands left of the first trinket, figure over label", function()
     local game = dressedGame()
     game.averages.player = 61.34
     game.load()
     game.window("Character"):Show()
 
     local summary = game.summary("Character")
-    t.equal(summary.text, "|cffb0b0b0Item level|r 61.3", "text")
+    t.equal(summary.text, "61.3", "figure")
+    t.equal(summary.label, "Item level", "label")
     t.equal(math.floor(summary.color[1] * 1000 + 0.5) / 1000, 0.313, "1.34 above level 60: just past rare")
-    t.equal(summary.point[1], "TOPRIGHT", "our text's point")
-    t.equal(summary.point[2], game.env.CharacterTrinket1Slot, "hung from the second trinket")
-    t.equal(summary.point[3], "BOTTOMRIGHT", "the slot's point")
-    t.equal(summary.point[4], 0, "right edges in line")
-    t.equal(summary.point[5], -46, "below Pawn's button")
-    t.equal(summary.parent, game.env.CharacterTrinket1Slot.parent, "in the frame that holds the slots")
+    t.equal(summary.labelColor[1], summary.labelColor[2], "the label is grey")
+    -- Stacked around the slot's middle, 63 left of the slot: the slot's own number stands between.
+    t.equal(summary.point[1], "BOTTOM", "the figure's point")
+    t.equal(summary.point[3], "LEFT", "the slot's point")
+    t.equal(summary.point[4], -63, "left of the slot")
+    t.equal(summary.point[5], 1, "figure above the slot's middle")
+    t.equal(summary.labelPoint[1], "TOP", "the label's point")
+    t.equal(summary.labelPoint[4], -63, "label under the figure")
+    t.equal(summary.labelPoint[5], -1, "label below the slot's middle")
+    t.equal(summary.parent, game.env.CharacterTrinket0Slot.parent, "in the frame that holds the slots")
 
     game.averages.player = 62.06
     game.fire("PLAYER_AVG_ITEM_LEVEL_UPDATE")
-    t.equal(game.summary("Character").text, "|cffb0b0b0Item level|r 62.1", "after the game's update event")
+    t.equal(game.summary("Character").text, "62.1", "after the game's update event")
     noErrors(game)
 end)
 
-t.test("without an average from the game the worn items are averaged", function()
+t.test("without an average from the game the worn items are averaged, the ranged slot left out", function()
     local game = dressedGame()
     local ns = game.load()
     game.window("Character"):Show()
-    -- Head 62, neck 60, ring 60, main hand 47, off hand 60, libram 55.
-    t.equal(game.summary("Character").text, "|cffb0b0b0Item level|r 57.3", "six items")
+    -- Head 62, neck 60, ring 60, main hand 47, off hand 60; the libram (55) does not count.
+    t.equal(game.summary("Character").text, "57.8", "five items")
 
     game.worn.player[MAIN_HAND] = nil
     game.env.PaperDollItemSlotButton_Update(game.env.CharacterMainHandSlot)
-    t.equal(game.summary("Character").text, "|cffb0b0b0Item level|r 59.4", "after unequipping the weapon")
+    t.equal(game.summary("Character").text, "60.5", "after unequipping the weapon")
 
     ns.db.settings.showAverage = false
     ns.RefreshAll()
-    t.equal(game.summary("Character").text, "", "switched off")
+    local summary = game.summary("Character")
+    t.equal(summary.text, "", "figure switched off")
+    t.equal(summary.label, "", "label switched off")
     noErrors(game)
 end)
 
-t.test("the inspect window shows the inspected player's average outside the header's layout frame", function()
+t.test("the inspect window shows the inspected player's average in the same place", function()
     local game = dressedGame()
     game.load()
     local host = game.window("Inspect")
@@ -155,14 +162,9 @@ t.test("the inspect window shows the inspected player's average outside the head
     host:Show()
 
     local summary = game.summary("Inspect")
-    t.equal(summary.text, "|cffb0b0b0Item level|r 41.3", "text")
-    -- "Level 44 Mage" is 13 characters of 6: our text starts 8 after its right end.
-    t.equal(summary.point[1], "LEFT", "our text's point")
-    t.equal(summary.point[2], game.env.InspectLevelText, "on the header line")
-    t.equal(summary.point[3], "CENTER", "the header's point")
-    t.equal(summary.point[4], 47, "offset from the header's centre")
-    t.equal(summary.parent, host, "in the window, not in the layout frame")
-    t.equal(#game.env.InspectLevelText.parent.children, 1, "the layout frame keeps only its own text")
+    t.equal(summary.text, "41.3", "figure")
+    t.equal(summary.label, "Item level", "label")
+    t.equal(summary.point[2], game.env.InspectTrinket0Slot, "beside the inspected player's first trinket")
     noErrors(game)
 end)
 

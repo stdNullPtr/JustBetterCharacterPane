@@ -13,8 +13,8 @@ L.CHAT_PREFIX = "|cff4fc3f7JustBetter|r Character Pane: "
 
 -- Shown next to a slot.
 L.NO_ENCHANT = "No enchant"
--- Shown after the window's "Level 60 Paladin" line: a grey label, then the average in its colour.
-L.AVERAGE_ITEM_LEVEL = "|cffb0b0b0Item level|r %.1f"
+-- The label under the average item level, beside the first trinket.
+L.ITEM_LEVEL = "Item level"
 L.ENCHANTED = "Enchanted"
 
 -- Slash commands.

@@ -37,17 +37,20 @@ local JUSTIFY = { RIGHT = "LEFT", LEFT = "RIGHT", TOP = "CENTER" }
 --
 -- Character pane: the columns' inner edges are 280 apart, and the weapon row lies below the
 -- wrist and trinket slots, so the outer weapons' text can run underneath those.
--- `averageBelow` puts the average item level in the pane's lower right corner, where gear score
--- addons have always shown their number: `averageDrop` below the named slot, right edges in
--- line. Below the second trinket there are 66 to the pane's bottom edge; Pawn, which many players
--- run, hangs its button 18 to 39 below that slot, so 46 clears it and still leaves 9 to the edge.
-local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125, averageBelow = "Trinket1", averageDrop = 46 }
+local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125 }
 -- Inspect window: the columns are 246 apart. Its weapon row sits between the wrist and trinket
 -- slots, 63 from each and half a slot lower. Text centred on an outer weapon would run into the
 -- wrist's or trinket's own text, so there it hangs from the slot's bottom edge, on one line.
--- The lower right corner has no room for the average: 38 below the second trinket, taken by the
--- ranged weapon's text and by Pawn's button. It goes on the header line instead.
 local INSPECT_LAYOUT = { column = 105, top = 120, weapon = 92, weaponAtBottom = true }
+
+-- The average item level stands left of the first trinket, at the model's lower right, where
+-- gear score addons have shown their number since Wrath: the figure, with a small label under
+-- it. Trinkets take no enchant, so that slot's own text is one short number, and the average is
+-- centred this far left of the slot to leave that number clear (the label is about 52 wide, the
+-- slot's number ends 22 from the slot).
+local AVERAGE_SLOT = "Trinket0"
+local AVERAGE_OFFSET = 63
+local LABEL_COLOR = { 0.69, 0.69, 0.69 }
 
 -- Distance from the slot's edge: clear of the border art around the icon.
 local GAP = 8
@@ -218,58 +221,44 @@ local function clear(widget)
 end
 
 -- Summary --------------------------------------------------------------------------------------
--- The average item level of the worn gear: in the window's lower right corner where the layout
--- has room for it, else on the header line after Blizzard's own text ("Level 44 Mage").
+-- The average item level of the worn gear, beside the first trinket.
 
--- Distance between the end of Blizzard's header text and ours.
-local HEADER_GAP = 8
-
-local function newSummary(parent)
-    local holder = CreateFrame("Frame", nil, parent)
-    holder:SetAllPoints(parent)
-    local summary = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    local fontFile = summary:GetFont()
-    if fontFile then
-        summary:SetFont(fontFile, ns.db.settings.fontSize + 1, "OUTLINE")
-    end
-    return summary
-end
-
-local function createSummary(pane, headerName)
-    local layout = pane.layout
+local function createSummary(pane)
     for i = 1, #pane.widgets do
         local button = pane.widgets[i].button
-        if pane.widgets[i].name == layout.averageBelow then
+        if pane.widgets[i].name == AVERAGE_SLOT then
             -- In the frame that holds the slots: it draws over the model and hides with the slots.
-            local summary = newSummary(button:GetParent() or pane.host)
-            summary:SetPoint("TOPRIGHT", button, "BOTTOMRIGHT", 0, -layout.averageDrop)
-            pane.summary = summary
+            local parent = button:GetParent() or pane.host
+            local holder = CreateFrame("Frame", nil, parent)
+            holder:SetAllPoints(parent)
+            local figure = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            local label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            local fontFile = figure:GetFont()
+            if fontFile then
+                local size = ns.db.settings.fontSize
+                figure:SetFont(fontFile, size + 4, "OUTLINE")
+                label:SetFont(fontFile, size, "OUTLINE")
+            end
+            -- Stacked around the slot's middle, like the two lines of a slot's own text.
+            figure:SetPoint("BOTTOM", button, "LEFT", -AVERAGE_OFFSET, 1)
+            label:SetPoint("TOP", button, "LEFT", -AVERAGE_OFFSET, -1)
+            label:SetTextColor(LABEL_COLOR[1], LABEL_COLOR[2], LABEL_COLOR[3])
+            pane.summary, pane.summaryLabel = figure, label
             return
         end
     end
-
-    local header = ns.Global(headerName)
-    if not header then
-        ns.log:warn("pane", "%s: header text %s not found, no average item level there", pane.name, headerName)
-        return
-    end
-    -- Our frame goes into the header's frame, so it hides when that does. A layout frame sizes
-    -- itself around its children, and ours must not become one of them: there the window itself
-    -- takes our frame.
-    local parent = header:GetParent()
-    if not parent or type(parent.Layout) == "function" then
-        parent = pane.host
-    end
-    pane.header, pane.summary = header, newSummary(parent)
+    ns.log:warn("pane", "%s: no %s slot, so no average item level is shown", pane.name, AVERAGE_SLOT)
 end
 
 --- The average over the worn items as the slots show them, and how many there are. Used when the
---- game has no average of its own to give.
+--- game has no average of its own to give. The ranged slot is left out, as the game leaves it out
+--- of its own average (seen 2026-12-05: 59.50 for sixteen slots averaging 59.5 plus a 65 libram).
 local function ownAverage(pane)
     local sum, count = 0, 0
     for i = 1, #pane.widgets do
-        local level = pane.widgets[i].itemLevel
-        if level then
+        local widget = pane.widgets[i]
+        local level = widget.itemLevel
+        if level and widget.kind ~= "RANGED" then
             sum, count = sum + level, count + 1
         end
     end
@@ -295,25 +284,21 @@ local function summarize(pane)
     local average = fromGame or own
     if not average then
         summary:SetText("")
+        pane.summaryLabel:SetText("")
         pane.summaryTenths = nil
         return
     end
 
     -- One decimal: a single upgrade moves the average by less than a whole level.
     local tenths = math.floor(average * 10 + 0.5)
-    summary:SetText(L.AVERAGE_ITEM_LEVEL:format(tenths / 10))
+    summary:SetText(("%.1f"):format(tenths / 10))
+    pane.summaryLabel:SetText(L.ITEM_LEVEL)
     local red, green, blue = 1, 1, 1
     local unitLevel = Gear.unitLevel(unit)
     if settings.levelColor == "level" and unitLevel then
         red, green, blue = LevelColor.blend(average - unitLevel, palette)
     end
     summary:SetTextColor(red, green, blue)
-    local header = pane.header
-    if header then
-        -- Blizzard centres its header text whatever its length; ours starts where that ends.
-        summary:ClearAllPoints()
-        summary:SetPoint("LEFT", header, "CENTER", header:GetStringWidth() / 2 + HEADER_GAP, 0)
-    end
 
     if ns.isDevBuild and pane.summaryTenths ~= tenths then
         ns.log:info(
@@ -428,8 +413,7 @@ end
 --- Creates the text for a window's slots and follows Blizzard's updates of them.
 --- @param hostName string The frame that holds the slots; its OnShow means "window opened"
 --- @param updateName string Blizzard's global function that redraws one slot button
---- @param headerName string Blizzard's text with the character's level and class
-local function setUp(pane, hostName, updateName, headerName)
+local function setUp(pane, hostName, updateName)
     local host = ns.Global(hostName)
     if not host then
         ns.log:warn("pane", "%s: frame %s not found, nothing is shown there", pane.name, hostName)
@@ -446,7 +430,7 @@ local function setUp(pane, hostName, updateName, headerName)
         end
     end
     pane.host = host
-    createSummary(pane, headerName)
+    createSummary(pane)
 
     host:HookScript("OnShow", function()
         pane.retries = 0
@@ -495,12 +479,12 @@ ns.modules[#ns.modules + 1] = function()
     end
     palette = ownPalette or LevelColor.STANDARD
 
-    setUp(character, "PaperDollFrame", "PaperDollItemSlotButton_Update", "CharacterLevelText")
+    setUp(character, "PaperDollFrame", "PaperDollItemSlotButton_Update")
 
     -- The inspect window is a separate Blizzard addon that loads the first time it is needed.
     local INSPECT_ADDON = "Blizzard_InspectUI"
     local function setUpInspect()
-        setUp(inspect, "InspectPaperDollFrame", "InspectPaperDollItemSlotButton_Update", "InspectLevelText")
+        setUp(inspect, "InspectPaperDollFrame", "InspectPaperDollItemSlotButton_Update")
     end
     if C_AddOns.IsAddOnLoaded(INSPECT_ADDON) then
         setUpInspect()
