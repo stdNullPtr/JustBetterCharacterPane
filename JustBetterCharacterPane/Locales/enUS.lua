@@ -62,6 +62,8 @@ ns.enchantWords = {
         { "Fiery Weapon", "Fiery" },
         { "Unholy Weapon", "Unholy" },
         { "Health", "HP" },
+        -- Two effects in one enchant ("Spell Power +4 and Armor +24") become a list.
+        { "and", "," },
     },
 }
 ns.enchantWords.enGB = ns.enchantWords.enUS

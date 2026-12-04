@@ -8,6 +8,7 @@ local L, Gear, Rules = ns.L, ns.Gear, ns.Rules
 -- slots on each side of the model with room towards the middle, and the weapons in a row below.
 -- The middle weapon has neighbours on both sides, so its text goes above. `after` names a slot
 -- that, when shown, sits where the text would go (the ammo slot next to the ranged weapon).
+-- `weapon` marks the two outer slots of the weapon row.
 local SLOTS = {
     { name = "Head", side = "RIGHT" },
     { name = "Neck", side = "RIGHT" },
@@ -23,26 +24,41 @@ local SLOTS = {
     { name = "Finger1", side = "LEFT" },
     { name = "Trinket0", side = "LEFT" },
     { name = "Trinket1", side = "LEFT" },
-    { name = "MainHand", side = "LEFT" },
+    { name = "MainHand", side = "LEFT", weapon = true },
     { name = "SecondaryHand", side = "TOP" },
-    { name = "Ranged", side = "RIGHT", after = "Ammo" },
+    { name = "Ranged", side = "RIGHT", after = "Ammo", weapon = true },
 }
 
 local JUSTIFY = { RIGHT = "LEFT", LEFT = "RIGHT", TOP = "CENTER" }
 
+-- How wide the enchant text may be, from the slot positions measured in game (2026-12-04, in
+-- the window's own units). `column` is for the slots beside the model, `top` for the middle
+-- weapon, `weapon` for the outer weapons.
+--
+-- Character pane: the columns' inner edges are 280 apart, and the weapon row lies below the
+-- wrist and trinket slots, so the outer weapons' text can run underneath those.
+local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125 }
+-- Inspect window: the columns are 246 apart. Its weapon row sits between the wrist and trinket
+-- slots, 63 from each and half a slot lower. Text centred on an outer weapon would run into the
+-- wrist's or trinket's own text, so there it hangs from the slot's bottom edge, on one line.
+local INSPECT_LAYOUT = { column = 105, top = 120, weapon = 92, weaponAtBottom = true }
+
 -- Distance from the slot's edge: clear of the border art around the icon.
 local GAP = 8
+-- Half the height of a line of enchant text: a second line lifts the text block by this much,
+-- which keeps it centred on the slot.
+local HALF_LINE = 5
 local ENCHANT_COLOR = { 0.35, 1, 0.35 }
 local MISSING_COLOR = { 1, 0.2, 0.2 }
 -- An item's data can arrive after its link. Look again this often, this many times.
 local RETRY_SECONDS = 0.5
 local MAX_RETRIES = 6
 
-local function newPane(name, prefix, textWidth, getUnit)
+local function newPane(name, prefix, layout, getUnit)
     return {
         name = name,
         prefix = prefix, -- Blizzard names the slot buttons <prefix><slot>Slot
-        textWidth = textWidth,
+        layout = layout,
         unit = getUnit,
         widgets = {},
         byButton = {},
@@ -50,10 +66,10 @@ local function newPane(name, prefix, textWidth, getUnit)
     }
 end
 
-local character = newPane("character pane", "Character", 110, function()
+local character = newPane("character pane", "Character", CHARACTER_LAYOUT, function()
     return "player"
 end)
-local inspect = newPane("inspect window", "Inspect", 92, function()
+local inspect = newPane("inspect window", "Inspect", INSPECT_LAYOUT, function()
     local frame = ns.Global("InspectFrame")
     return frame and frame.unit
 end)
@@ -75,14 +91,26 @@ local function createWidget(pane, button, spec)
         level:SetFont(fontFile, size + 1, "OUTLINE")
         enchant:SetFont(fontFile, size, "OUTLINE")
     end
-    -- A long enchant name is cut off with an ellipsis instead of running into the other column.
-    enchant:SetWordWrap(false)
-    enchant:SetWidth(pane.textWidth)
+    local layout = pane.layout
+    local width = layout.column
+    if spec.side == "TOP" then
+        width = layout.top
+    elseif spec.weapon then
+        width = layout.weapon
+    end
+    local atBottom = spec.weapon == true and layout.weaponAtBottom == true
+    -- A long enchant wraps onto a second line (where there is room for one); what still does not
+    -- fit is cut off with an ellipsis instead of running into the other column.
+    enchant:SetWidth(width)
     enchant:SetJustifyH(JUSTIFY[spec.side])
+    enchant:SetWordWrap(not atBottom)
+    enchant:SetMaxLines(atBottom and 1 or 2)
     return {
         name = spec.name,
         side = spec.side,
         after = spec.after,
+        atBottom = atBottom,
+        width = width,
         button = button,
         slotId = button:GetID(),
         kind = Rules.kindOfSlot[button:GetID()],
@@ -91,8 +119,9 @@ local function createWidget(pane, button, spec)
     }
 end
 
---- Anchors the lines that have text: two lines share the slot's height, one line is centred on it.
-local function place(pane, widget, hasLevel, hasEnchant)
+--- Anchors the lines that have text. Beside a slot, level and enchant share the slot's height
+--- and a single line is centred on it. `wraps` says the enchant takes two lines.
+local function place(pane, widget, hasLevel, hasEnchant, wraps)
     local anchor = widget.button
     if widget.after then
         local other = ns.Global(pane.prefix .. widget.after .. "Slot")
@@ -100,7 +129,7 @@ local function place(pane, widget, hasLevel, hasEnchant)
             anchor = other
         end
     end
-    local mode = (hasLevel and 1 or 0) + (hasEnchant and 2 or 0)
+    local mode = (hasLevel and 1 or 0) + (hasEnchant and 2 or 0) + (wraps and 4 or 0)
     if widget.mode == mode and widget.anchor == anchor then
         return
     end
@@ -111,6 +140,7 @@ local function place(pane, widget, hasLevel, hasEnchant)
     enchant:ClearAllPoints()
     local both = hasLevel and hasEnchant
     if side == "TOP" then
+        -- Stacked upwards from the slot: the level, then the enchant, which grows away from it.
         level:SetPoint("BOTTOM", anchor, "TOP", 0, 5)
         if both then
             enchant:SetPoint("BOTTOM", level, "TOP", 0, 1)
@@ -119,14 +149,23 @@ local function place(pane, widget, hasLevel, hasEnchant)
         end
         return
     end
-    -- The text hangs off the side of the slot that faces the middle of the window.
+    -- The text hangs off the side of the slot that faces away from its neighbours.
     local slotPoint, textPoint, x = "RIGHT", "LEFT", GAP
     if side == "LEFT" then
         slotPoint, textPoint, x = "LEFT", "RIGHT", -GAP
     end
-    if both then
-        level:SetPoint("BOTTOM" .. textPoint, anchor, slotPoint, x, 1)
-        enchant:SetPoint("TOP" .. textPoint, anchor, slotPoint, x, -1)
+    if widget.atBottom then
+        -- Stacked upwards from the slot's bottom edge: the enchant lowest, the level above it.
+        enchant:SetPoint("BOTTOM" .. textPoint, anchor, "BOTTOM" .. slotPoint, x, 0)
+        if hasEnchant then
+            level:SetPoint("BOTTOM" .. textPoint, enchant, "TOP" .. textPoint, 0, 1)
+        else
+            level:SetPoint("BOTTOM" .. textPoint, anchor, "BOTTOM" .. slotPoint, x, 0)
+        end
+    elseif both then
+        local lift = wraps and HALF_LINE or 0
+        level:SetPoint("BOTTOM" .. textPoint, anchor, slotPoint, x, 1 + lift)
+        enchant:SetPoint("TOP" .. textPoint, anchor, slotPoint, x, lift - 1)
     else
         level:SetPoint(textPoint, anchor, slotPoint, x, 0)
         enchant:SetPoint(textPoint, anchor, slotPoint, x, 0)
@@ -210,7 +249,9 @@ local function show(pane, widget, force)
     widget.level:SetTextColor(red, green, blue)
     widget.enchant:SetText(enchantText)
     widget.enchant:SetTextColor(color[1], color[2], color[3])
-    place(pane, widget, levelText ~= "", enchantText ~= "")
+    -- The text's width on one line tells whether it wraps, without waiting for the game to lay it out.
+    local wraps = enchantText ~= "" and not widget.atBottom and widget.enchant:GetUnboundedStringWidth() > widget.width
+    place(pane, widget, levelText ~= "", enchantText ~= "", wraps)
 
     if info.pending and pane.retries < MAX_RETRIES then
         widget.pending = true

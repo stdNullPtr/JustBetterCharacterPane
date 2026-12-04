@@ -138,7 +138,12 @@ function Widget:GetName()
     return self.name
 end
 
-for _, method in ipairs({ "SetAllPoints", "SetWordWrap", "SetWidth", "SetJustifyH" }) do
+--- The stand-in has no fonts: every character is 6 wide.
+function Widget:GetUnboundedStringWidth()
+    return #(self.text or "") * 6
+end
+
+for _, method in ipairs({ "SetAllPoints", "SetWordWrap", "SetMaxLines", "SetWidth", "SetJustifyH" }) do
     Widget[method] = function() end
 end
 for method, value in pairs({ GetLeft = 100, GetTop = 500, GetWidth = 37, GetHeight = 37, GetEffectiveScale = 1 }) do
@@ -356,12 +361,20 @@ return function()
         return ns
     end
 
-    --- What the addon shows next to a slot: { level, enchant, levelColor, enchantColor }.
+    --- What the addon shows next to a slot: { level, enchant, levelColor, enchantColor }, and
+    --- where: levelPoint and enchantPoint are { point, relativeTo, relativePoint, x, y }.
     function game.shown(buttonName)
         local button = assert(env[buttonName], "no button " .. buttonName)
         local holder = assert(button.children[1], buttonName .. " has no text of ours")
         local level, enchant = holder.fontStrings[1], holder.fontStrings[2]
-        return { level = level.text, enchant = enchant.text, levelColor = level.color, enchantColor = enchant.color }
+        return {
+            level = level.text,
+            enchant = enchant.text,
+            levelColor = level.color,
+            enchantColor = enchant.color,
+            levelPoint = level.points[1],
+            enchantPoint = enchant.points[1],
+        }
     end
 
     --- The log lines of a level ("error", "warn", "info").

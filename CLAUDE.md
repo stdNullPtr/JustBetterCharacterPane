@@ -134,16 +134,30 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
   nothing; the database lists the Argent Dawn resistance mantles for them (phase 1), so the slot
   is "not expected" by default instead of impossible.
 
+- [game, 2026-12-04, build 71139, level 60 paladin, out of combat] The first run worked:
+  - `C_TooltipInfo.GetHyperlink` on an item string marks the enchant line with type 15, for the
+    player's and an inspected player's items. The comparison fallback in `Gear.lua` did not run.
+  - `ENCHANTED_TOOLTIP_LINE` is "Enchanted: %s". The wording after it is mixed: "+5 Agility" but
+    "Defense +5", "Stamina +8", "Spell Power +4 and Armor +24" (an armor kit), "Thorium Spike
+    (20-30)", "Minor Speed Increase", "Crusader". `tests/enchanttext_spec.lua` keeps these.
+  - `GetMaxLevelForPlayerExpansion()` is 60. `C_Item.GetDetailedItemLevelInfo` gives the levels
+    the tooltip shows.
+  - Other line types seen: 22 item name, 20 binding, 21 equip slot, 43 "Requires Level", 42 an
+    inactive set line, 45 and 46 equip and proc effects, 1 blank.
+  - Measured (window units, from the top left): character pane 631 x 484, slots 37 x 37, columns
+    at x 24 and 341 from y 80 with pitch 43 (wrist and second trinket at y 381), weapons at y 417
+    from x 140 with pitch 43, ammo slot at x 282. Inspect window 338 x 424, columns at x 8 and 291
+    from y 62 with pitch 41 (wrist at y 349), weapons at y 371 from x 108 with pitch 42, so the
+    weapon row overlaps the wrist row's height and has only 63 on each side; a horizontal line
+    of the frame's art runs through the middle of the weapon row.
+
 ### Not yet seen in game
 
-1. Do item tooltips from `C_TooltipInfo.GetHyperlink` mark the enchant line with type 15? If not,
-   `Gear.lua` falls back to comparing with the tooltip of the same item without its enchant; the
-   log says which was used ("found by type" / "found by diff").
-2. Does `ENCHANTED_TOOLTIP_LINE` exist, and how is an enchant line worded ("Enchanted: +7
-   Stamina" as in retail, or "+7 Stamina" as in Classic)? Logged at start and per enchant.
-3. Does the text fit: the weapon row, the hunter's ammo slot, the narrow inspect window.
-4. Is anything about worn gear Hidden in combat or in an instance?
-5. Are held-in-off-hand items really enchantable (the database has three "Enchant Off-Hand").
+1. The hunter's layout: ammo slot shown, main hand 20 further left, scope text on the ranged slot.
+2. Is anything about worn gear Hidden in combat or in an instance?
+3. Are held-in-off-hand items really enchantable (the database has three "Enchant Off-Hand").
+4. Other addons put buttons on the pane (Pawn's sits below the second trinket). Long text on the
+   ranged slot could reach it.
 
 ## Release
 

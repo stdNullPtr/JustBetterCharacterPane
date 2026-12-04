@@ -50,7 +50,8 @@ function EnchantText.compile(words)
     return compiled
 end
 
---- Shortens enchant text: "+7 Stamina" becomes "+7 Sta", "Reinforced Armor +40" becomes "+40 Armor".
+--- Shortens enchant text: "+7 Stamina" becomes "+7 Sta", "Defense +5" becomes "+5 Def", and
+--- "Spell Power +4 and Armor +24" becomes "+4 SP, +24 Armor".
 --- @param text string
 --- @param compiled table[]? From `compile`; nil leaves the words as they are.
 --- @return string
@@ -60,12 +61,19 @@ function EnchantText.shorten(text, compiled)
             text = text:gsub(compiled[i][1], compiled[i][2])
         end
     end
-    -- A trailing amount moves to the front, the order every other enchant uses.
-    local name, amount = text:match("^(%D-)%s*([+-]%d+%%?)$")
-    if name and name ~= "" then
-        text = amount .. " " .. name
+    -- The game writes the amount before the name for some enchants and after it for others. An
+    -- enchant with two effects arrives here with a comma between them (the word list turns "and"
+    -- into one). In each part a trailing amount moves to the front, so all enchants read alike.
+    local parts = {}
+    for raw in (text .. ","):gmatch("%s*([^,]*),") do
+        local part = raw:gsub("%s+$", "")
+        local name, amount = part:match("^(%D-)%s*([+-]%d+%%?)$")
+        if name and name ~= "" then
+            part = amount .. " " .. name
+        end
+        parts[#parts + 1] = part
     end
-    return (text:gsub("%s+", " "))
+    return (table.concat(parts, ", "):gsub("%s+", " "))
 end
 
 --- Finds the enchant line among tooltip lines.

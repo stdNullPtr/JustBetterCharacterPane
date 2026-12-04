@@ -47,6 +47,31 @@ t.test("shorten moves a trailing amount to the front", function()
     t.equal(EnchantText.shorten("Dodge +1%", words), "+1% Dodge")
 end)
 
+-- The enchant lines of the owner's and an inspected player's gear, as logged in game on
+-- 2026-12-04 (after the "Enchanted: " wrapper is removed).
+t.test("shorten handles the wording Forever uses", function()
+    local EnchantText, words = load()
+    local cases = {
+        { "Defense +5", "+5 Def" },
+        { "+5 Agility", "+5 Agi" },
+        { "Stamina +8", "+8 Sta" },
+        { "Crusader", "Crusader" },
+        { "Minor Speed Increase", "Speed" },
+        { "Thorium Spike (20-30)", "Thorium Spike (20-30)" },
+        { "Spell Power +4 and Armor +24", "+4 SP, +24 Armor" },
+    }
+    for _, case in ipairs(cases) do
+        t.equal(EnchantText.shorten(case[1], words), case[2], case[1])
+    end
+end)
+
+t.test("shorten lists the effects of an enchant that has two", function()
+    local EnchantText, words = load()
+    t.equal(EnchantText.shorten("Attack Power +10 and Armor +24", words), "+10 AP, +24 Armor")
+    t.equal(EnchantText.shorten("+10 Stamina and +4 Defense", words), "+10 Sta, +4 Def")
+    t.equal(EnchantText.shorten("+8 Spell Damage and Healing", words), "+8 SP", "one effect with 'and' in its name")
+end)
+
 t.test("shorten matches whole words only and ignores case", function()
     local EnchantText, words = load()
     t.equal(EnchantText.shorten("+5 Spirited Defense", words), "+5 Spirited Def")

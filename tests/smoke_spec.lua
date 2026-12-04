@@ -164,6 +164,48 @@ t.test("the inspect window is set up when Blizzard loads it and filled on INSPEC
     noErrors(game)
 end)
 
+t.test("an enchant too long for one line wraps, and the text block stays centred on the slot", function()
+    local game = dressedGame()
+    -- The stand-in's characters are 6 wide and the character pane's column is 125.
+    game.enchants[7001] = { text = "Enchanted: Greater Protection of the Ancients", marked = true }
+    game.wear("player", HEAD, 200, 7001)
+    game.load()
+    game.window("Character"):Show()
+
+    local short, long = game.shown("CharacterNeckSlot"), game.shown("CharacterHeadSlot")
+    t.equal(short.levelPoint[5], 1, "level above the slot's middle")
+    t.equal(short.enchantPoint[5], -1, "enchant below the slot's middle")
+    t.equal(long.levelPoint[5], 6, "level lifted by half a line")
+    t.equal(long.enchantPoint[5], 4, "enchant lifted by half a line")
+    noErrors(game)
+end)
+
+t.test("the inspect window hangs the outer weapons' text from the slot's bottom edge", function()
+    local game = dressedGame()
+    game.load()
+    local host = game.window("Inspect")
+    game.env.InspectFrame.unit = "target"
+    game.levels.target = 60
+    game.loaded.Blizzard_InspectUI = true
+    game.fire("ADDON_LOADED", "Blizzard_InspectUI")
+    game.wear("target", MAIN_HAND, 871, 1900)
+    game.wear("target", RANGED, 300)
+    host:Show()
+
+    local mainHand = game.shown("InspectMainHandSlot")
+    t.equal(mainHand.enchantPoint[1], "BOTTOMRIGHT", "enchant: text corner")
+    t.equal(mainHand.enchantPoint[3], "BOTTOMLEFT", "enchant: slot corner")
+    t.equal(mainHand.levelPoint[2] ~= game.env.InspectMainHandSlot, true, "level sits on the enchant line")
+    local ranged = game.shown("InspectRangedSlot")
+    t.equal(ranged.levelPoint[1], "BOTTOMLEFT", "level alone: text corner")
+    t.equal(ranged.levelPoint[3], "BOTTOMRIGHT", "level alone: slot corner")
+
+    -- The character pane has the room to centre the same text on the slot.
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterMainHandSlot").enchantPoint[1], "TOPRIGHT", "character pane")
+    noErrors(game)
+end)
+
 t.test("a language without a word list shows the game's text unchanged", function()
     local game = dressedGame()
     game.locale = "deDE"
