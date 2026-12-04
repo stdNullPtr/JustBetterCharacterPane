@@ -2,7 +2,7 @@
 ## Title: JustBetter Character Pane
 ## Notes: Item level and enchant next to each gear slot on the character pane and the inspect window, with a red marker where an enchant is missing.
 ## Author: stdNullPtr
-## Version: 0.1.0
+## Version: 0.2.0-dev
 ## SavedVariables: JustBetterCharacterPaneDB
 
 Locales\enUS.lua

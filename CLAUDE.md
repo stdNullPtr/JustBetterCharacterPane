@@ -21,22 +21,30 @@ writes and maintains the code and answers for its quality.
 
 ### Milestones
 
-1. **Done, seen in game 2026-12-04**: both windows, item level, enchant text, missing marker,
-   log and `/jbcp dump`. The owner judged the second layout pass (wider text, two-line wrap)
-   with "Looks good". Not released: the TOC still says `0.1.0-dev`. The owner then asked for
-   0.1.0 to be released and, in the same breath, for the item-level colour ramp (seen in game
-   2026-12-04, working) and then for a total. The owner chose the **average item level** over a
-   GearScore-style sum ("Add it first"), in the ramp's colour. Claude first put it on the header
-   line; the owner, before seeing it: "Nah let's have it where the usual gearscore addon had it,
-   lower right looks pretty nice". So on the character pane it hangs below the second trinket,
-   under the spot where Pawn puts its button. The inspect window has no room there (38 below the
-   second trinket, taken by the ranged weapon's text and Pawn's button), so there it stays on the
-   header line; the owner has not ruled on that. Built and tested but **not yet seen in game**;
-   the release waits for the owner's look at it.
-2. Settings in Blizzard's Settings panel: switches for the three texts, font size, which slots
-   expect an enchant, marking below the level cap. The saved settings exist already (`Core.lua`).
-3. Release: `.pkgmeta` and packager, CurseForge project, screenshots, changelog, word lists for
-   other languages.
+1. **0.1.0, released 2026-12-05** (tag `v0.1.0`, GitHub release with the zip): both windows,
+   item level, enchant text, missing marker, colour ramp, average item level, log and
+   `/jbcp dump`. How the owner steered it, for the taste it shows:
+   - Second layout pass (wider text, two-line wrap): "Looks good".
+   - Asked for the item-level colour ramp ("from how shitty the item is up to some darkish
+     purple"); saw it working.
+   - Asked for a total and chose the **average item level** over a GearScore-style sum. Claude
+     first put it on the header line; the owner, before seeing it: "Nah let's have it where the
+     usual gearscore addon had it, lower right looks pretty nice". On the character pane it now
+     hangs below the second trinket, under the spot where Pawn puts its button: "Looks right".
+   - The inspect window has no room in that corner (38 below the second trinket, taken by the
+     ranged weapon's text and Pawn's button), so there the average stays on the header line.
+     The owner has not said anything about that window's placement.
+   - **Not read at release time:** the log of the session in which the owner approved the
+     average (it had not been written to disk). So still open: whether the game's own average
+     calls return real numbers in Forever or the plain average of the worn items was shown,
+     and whether that session logged an error. Read `tools/saved.lua log` after the owner's
+     next reload; a problem there means a 0.1.1.
+   - Not on CurseForge yet: the owner creates the project (see "Release").
+2. Settings in Blizzard's Settings panel: switches for the texts, the colour choice, font size,
+   which slots expect an enchant, marking below the level cap. The saved settings exist already
+   (`Core.lua`).
+3. Packager and languages: wire the BigWigs packager once the CurseForge project id exists, word
+   lists for other languages, screenshots for the listing.
 
 ## Rules
 
