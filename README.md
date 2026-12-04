@@ -1,0 +1,43 @@
+# JustBetter Character Pane
+
+An addon for **World of Warcraft: Forever**. It adds to Blizzard's own character pane and
+inspect window what they do not show, and changes nothing else about them.
+
+Next to each gear slot:
+
+- the **item level**, in the colour of the item's quality;
+- the **enchant** in short text: "Crusader", "+7 Sta", "+6 SP";
+- a red **No enchant** where Forever allows an enchant and the item has none. This covers what
+  is new in Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
+
+The window keeps its look, its size and its tabs. Missing enchants are marked at the level cap
+only, where gear is kept long enough to enchant.
+
+> Status: in development, not released yet.
+
+## Install
+
+When released: from CurseForge. Until then, copy the `JustBetterCharacterPane` folder of this
+repository into `World of Warcraft\_forever_\Interface\AddOns`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/jbcp` | Lists the commands |
+| `/jbcp refresh` | Reads every slot again |
+| `/jbcp log [n]` | Shows the addon's last log lines |
+| `/jbcp dump` | Saves what the game reports for every slot, for a bug report |
+
+## Part of JustBetter
+
+JustBetter addons each take one of Blizzard's windows and make it just better, without
+replacing it.
+
+## Licence
+
+All rights reserved; see [LICENSE](LICENSE). You may download the addon from its official pages
+and use it, free of charge. The code is public so you can read what you run.
+
+World of Warcraft is a trademark of Blizzard Entertainment, Inc. This addon is not affiliated
+with or endorsed by Blizzard Entertainment.

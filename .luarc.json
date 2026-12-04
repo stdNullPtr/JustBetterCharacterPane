@@ -1,0 +1,25 @@
+{
+    "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+    "runtime.version": "Lua 5.1",
+    "runtime.builtin": {
+        "basic": "disable",
+        "debug": "disable",
+        "io": "disable",
+        "math": "disable",
+        "os": "disable",
+        "package": "disable",
+        "string": "disable",
+        "table": "disable",
+        "utf8": "disable"
+    },
+    "workspace.library": ["tools/vendor/vscode-wow-api/Annotations/Core"],
+    "workspace.checkThirdParty": false,
+    "workspace.ignoreDir": ["tools", "tests", ".luacheck-wow.lua"],
+    "diagnostics.globals": [
+        "JustBetterCharacterPaneDB",
+        "SlashCmdList",
+        "SLASH_JUSTBETTERCHARACTERPANE1",
+        "SLASH_JUSTBETTERCHARACTERPANE2"
+    ],
+    "telemetry.enable": false
+}

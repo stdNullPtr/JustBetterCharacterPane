@@ -1,0 +1,210 @@
+-- Runs the whole addon against the stand-in game client (tests/fake_game.lua): load, open the
+-- character pane, change gear, inspect someone. Catches errors in the flow between the files
+-- that the per-file specs cannot see.
+local t = ...
+
+local newGame = dofile("tests/fake_game.lua")
+
+local HEAD, NECK, CHEST, FINGER, MAIN_HAND, OFF_HAND, RANGED = 1, 2, 5, 11, 16, 17, 18
+
+--- A level 60 character in mixed gear, with every kind of case the display has to handle.
+local function dressedGame()
+    local game = newGame()
+    game.enchants[1900] = { text = "Enchanted: Crusader", marked = true }
+    game.enchants[8218] = { text = "Enchanted: Spell Power +6", marked = true }
+    game.enchants[929] = { text = "+7 Stamina", marked = false } -- a client that does not mark the line
+    game.item(200, { level = 62, quality = 4 })
+    game.item(871, { level = 47, classID = 2, subClassID = 0 })
+    game.item(300, { level = 55, classID = 4, subClassID = 7 }) -- a libram
+    game.wear("player", HEAD, 200)
+    game.wear("player", NECK, 201, 8218)
+    game.wear("player", FINGER, 202)
+    game.wear("player", MAIN_HAND, 871, 1900)
+    game.wear("player", OFF_HAND, 203, 929)
+    game.wear("player", RANGED, 300)
+    game.window("Character")
+    return game
+end
+
+local function noErrors(game)
+    local errors = game.logged("error")
+    if #errors > 0 then
+        error("the addon logged an error:\n" .. table.concat(errors, "\n"))
+    end
+end
+
+t.test("the character pane shows item level and enchant next to each slot", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+
+    local head = game.shown("CharacterHeadSlot")
+    t.equal(head.level, "62", "head level")
+    t.equal(head.enchant, "No enchant", "head enchant")
+    t.equal(head.enchantColor[1] > head.enchantColor[2], true, "missing enchant is red")
+    t.equal(head.levelColor[1], 0.4, "level takes the item quality colour")
+
+    local neck = game.shown("CharacterNeckSlot")
+    t.equal(neck.enchant, "+6 SP", "neck enchant")
+    t.equal(neck.enchantColor[2] > neck.enchantColor[1], true, "enchant is green")
+
+    local mainHand = game.shown("CharacterMainHandSlot")
+    t.equal(mainHand.level, "47", "main hand level")
+    t.equal(mainHand.enchant, "Crusader", "main hand enchant")
+
+    t.equal(game.shown("CharacterSecondaryHandSlot").enchant, "+7 Sta", "off hand, found by comparing tooltips")
+
+    local ring = game.shown("CharacterFinger0Slot")
+    t.equal(ring.level, "60", "ring level")
+    t.equal(ring.enchant, "", "a ring takes no enchant")
+
+    local libram = game.shown("CharacterRangedSlot")
+    t.equal(libram.level, "55", "libram level")
+    t.equal(libram.enchant, "", "a libram takes no enchant")
+
+    local empty = game.shown("CharacterChestSlot")
+    t.equal(empty.level, "", "empty slot level")
+    t.equal(empty.enchant, "", "empty slot enchant")
+    noErrors(game)
+end)
+
+t.test("a slot follows Blizzard's own update when the item or its enchant changes", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+
+    game.enchants[2545] = { text = "Enchanted: +1% Dodge", marked = true }
+    game.wear("player", HEAD, 200, 2545)
+    game.env.PaperDollItemSlotButton_Update(game.env.CharacterHeadSlot)
+    t.equal(game.shown("CharacterHeadSlot").enchant, "+1% Dodge", "head after the arcanum")
+
+    game.worn.player[HEAD] = nil
+    game.env.PaperDollItemSlotButton_Update(game.env.CharacterHeadSlot)
+    local head = game.shown("CharacterHeadSlot")
+    t.equal(head.level, "", "head level after unequipping")
+    t.equal(head.enchant, "", "head enchant after unequipping")
+    noErrors(game)
+end)
+
+t.test("missing enchants are not marked below the level cap unless asked for", function()
+    local game = dressedGame()
+    game.levels.player = 59
+    local ns = game.load()
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterHeadSlot").enchant, "", "level 59")
+
+    ns.db.settings.flagBelowMaxLevel = true
+    ns.RefreshAll()
+    t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "level 59 with the setting on")
+    noErrors(game)
+end)
+
+t.test("an item whose data arrives late is filled in by a retry", function()
+    local game = dressedGame()
+    game.item(204, { level = 63, cached = false })
+    game.wear("player", CHEST, 204, 1900)
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterChestSlot").enchant, "Enchanted", "placeholder while the data is on its way")
+    t.equal(game.requested[204], true, "the item's data was requested")
+
+    game.items[204].cached = true
+    game.runTimers()
+    t.equal(game.shown("CharacterChestSlot").enchant, "Crusader", "after the retry")
+    noErrors(game)
+end)
+
+t.test("the retries stop when the data never arrives", function()
+    local game = dressedGame()
+    game.item(204, { cached = false })
+    game.wear("player", CHEST, 204)
+    game.load()
+    game.window("Character"):Show()
+    local rounds = 0
+    while game.runTimers() > 0 do
+        rounds = rounds + 1
+        assert(rounds < 50, "the addon keeps retrying")
+    end
+    noErrors(game)
+end)
+
+t.test("a hidden link or level shows nothing instead of raising an error", function()
+    local game = dressedGame()
+    game.worn.player[HEAD] = game.SECRET
+    game.levels.player = game.SECRET
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterHeadSlot").level, "", "hidden link")
+    t.equal(game.shown("CharacterFinger0Slot").enchant, "", "ring")
+    local mainHand = game.shown("CharacterMainHandSlot")
+    t.equal(mainHand.level, "47", "other slots still show")
+    t.equal(mainHand.enchant, "Crusader", "other slots still show their enchant")
+    noErrors(game)
+end)
+
+t.test("the inspect window is set up when Blizzard loads it and filled on INSPECT_READY", function()
+    local game = dressedGame()
+    game.load()
+
+    local host = game.window("Inspect")
+    game.env.InspectFrame.unit = "target"
+    game.levels.target = 60
+    game.loaded.Blizzard_InspectUI = true
+    game.fire("ADDON_LOADED", "Blizzard_InspectUI")
+    host:Show()
+    t.equal(game.shown("InspectHeadSlot").level, "", "before the inspected player's items arrive")
+
+    game.wear("target", HEAD, 200, 1900)
+    game.wear("target", MAIN_HAND, 871)
+    game.fire("INSPECT_READY", "Player-1-0001")
+    local head = game.shown("InspectHeadSlot")
+    t.equal(head.level, "62", "inspected head level")
+    t.equal(head.enchant, "Crusader", "inspected head enchant")
+    t.equal(game.shown("InspectMainHandSlot").enchant, "No enchant", "inspected weapon without enchant")
+    noErrors(game)
+end)
+
+t.test("a language without a word list shows the game's text unchanged", function()
+    local game = dressedGame()
+    game.locale = "deDE"
+    game.enchants[929] = { text = "+7 Ausdauer", marked = true }
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterSecondaryHandSlot").enchant, "+7 Ausdauer")
+    noErrors(game)
+end)
+
+t.test("the slash commands run, and the dump records every slot of an open window", function()
+    local game = dressedGame()
+    local ns = game.load()
+    local slash = game.env.SlashCmdList.JUSTBETTERCHARACTERPANE
+    game.window("Character"):Show()
+    slash("")
+    slash("log 5")
+    slash("refresh")
+    slash("dump")
+    local dump = ns.db.debug["character pane"]
+    t.equal(dump.slots.MainHand.enchantId, 1900, "dumped enchant id")
+    t.equal(dump.slots.MainHand.tooltip[3], "15|Enchanted: Crusader", "dumped tooltip line")
+    t.equal(dump.slots.Head.enchantShown, "No enchant", "dumped text")
+    -- A development build also dumps by itself shortly after a window first opens.
+    ns.db.debug = nil
+    game.runTimers()
+    t.equal(ns.db.debug["character pane"] ~= nil, true, "automatic dump")
+    noErrors(game)
+end)
+
+t.test("a release build logs no per-slot lines and does not dump by itself", function()
+    local game = dressedGame()
+    game.version = "0.1.0"
+    local ns = game.load()
+    game.window("Character"):Show()
+    game.runTimers()
+    t.equal(ns.db.debug, nil, "no automatic dump")
+    for _, line in ipairs(game.logged("info")) do
+        if line:find("|pane|character pane Head", 1, true) then
+            error("per-slot log line in a release build: " .. line)
+        end
+    end
+    noErrors(game)
+end)

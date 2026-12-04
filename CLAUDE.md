@@ -1,0 +1,160 @@
+# JustBetter Character Pane
+
+A World of Warcraft: Forever addon, the first of the owner's **JustBetter** series: one of
+Blizzard's own windows, kept as it is, with the information players miss added to it. Public
+repository, published on CurseForge. This file is the working agreement for Claude Code, which
+writes and maintains the code and answers for its quality.
+
+## Product
+
+- On the stock **character pane** and the **inspect window**, next to each gear slot: the item
+  level, the enchant in short text ("Crusader", "+10 Sta"), and a red "No enchant" where Forever
+  allows an enchant and the item has none.
+- **Blizzard's window stays as it is.** No reskin, no moved tabs, no replaced frames. The addon
+  adds text and nothing else. A feature that needs more than that is out of scope.
+- **Standalone.** No dependency on, or code shared with, any other addon or any other project of
+  the owner. **No code copied from other addons**: learn what the game's API does from them,
+  write our own.
+- Forever only (`## Interface: 16001`). No compatibility code for other game versions.
+- Why it exists (CurseForge, 2026-12-04): the addons for Forever either mark a missing enchant
+  without saying which enchant an item has, or show the enchant and restyle the whole window.
+
+### Milestones
+
+1. **0.1.0, built, in-game check pending**: both windows, item level, enchant text, missing
+   marker, log and `/jbcp dump`.
+2. Settings in Blizzard's Settings panel: switches for the three texts, font size, which slots
+   expect an enchant, marking below the level cap. The saved settings exist already (`Core.lua`).
+3. Release: `.pkgmeta` and packager, CurseForge project, screenshots, changelog, word lists for
+   other languages.
+
+## Rules
+
+1. **Every commit passes `tools/check.ps1`.** The pre-commit hook and CI run it. Never use
+   `--no-verify`, never weaken a check to get a commit through, never disable a diagnostic per
+   file. A real gap in the type definitions gets one documented entry in `.luarc.json`.
+2. **No hardcoded game data when the game can tell us.** Enchant text comes from the item's
+   tooltip, item levels and quality colours from the API. Where the game exposes nothing (which
+   slots can be enchanted), the value goes in one data file with its source and date (`Rules.lua`).
+3. **Verify before building on it.** Forever is not Classic. A fact comes from the pinned API
+   lists, Blizzard's UI source or a run in game, and is recorded under "Client facts" with which
+   of the three it was.
+4. **No outside libraries** (no Ace3, no LibStub).
+5. **No Node, npm or Python.** Tools are PowerShell and LuaJIT scripts, pinned by version and
+   SHA-256 in `tools/setup.ps1`.
+6. **Every string the player sees comes from `Locales/enUS.lua`.** A test fails for an undefined
+   or unused key.
+7. **Logic the game is not needed for is pure and tested** (`ItemLink`, `EnchantText`, `Rules`,
+   `Log`). Game calls live in `Gear`, `Pane`, `Debug`, and `tests/smoke_spec.lua` runs all of it
+   against a stand-in client (`tests/fake_game.lua`). Add what a new feature calls to the
+   stand-in; it is strict, so a missing method fails the test.
+8. **Log state changes, not events.** Nothing per frame, nothing per raw event. A development
+   build (`dev` in the TOC version) also logs each change of what a slot shows and saves a dump
+   of every slot when a window first opens; a release build does neither.
+9. **Stay cheap inside Blizzard's updates.** The addon runs in a hook on Blizzard's slot redraw,
+   which fires for every slot on every bag update. The unchanged case must stay one table lookup
+   and one comparison (`show` in `Pane.lua`). No `OnUpdate`.
+10. **Never taint.** No writes to Blizzard's frames or tables, no replaced functions (only
+    `hooksecurefunc` and `HookScript`), and no call that opens a Blizzard panel from our code.
+11. Follow Blizzard's addon policy: free of charge, readable code, no in-game ads.
+
+### Code style
+
+- StyLua decides formatting (4 spaces, 120 columns, double quotes). Do not hand-format.
+- Each file starts `local ADDON_NAME, ns = ...` (or `local _, ns`). The only globals written are
+  `JustBetterCharacterPaneDB` and the slash command names. A global that may not exist is read
+  with `ns.Global(name)`.
+- Comments say why, or what the game does that is not obvious. No comments restating code.
+
+## Commands
+
+All from the repo root (`powershell -NoProfile -ExecutionPolicy Bypass -File ...`).
+
+| Command | Purpose |
+|---|---|
+| `tools/setup.ps1` | Download pinned tools into `tools/bin` and `tools/vendor`, set the git hook path. Run once per clone. |
+| `tools/check.ps1` | Format check, lint, type check, tests. `-Fix` reformats. |
+| `tools/link.ps1` | Junction `AddOns\JustBetterCharacterPane` -> `JustBetterCharacterPane/`. `-Remove` undoes it. |
+| `luajit tools/gen-globals.lua` | Regenerate `.luacheck-wow.lua` after changing the pinned API-list commit. |
+| `luajit tools/saved.lua log [n]` | Read the addon's log from the game's saved file. |
+| `luajit tools/saved.lua debug` | Read the slot dumps: slot positions, item strings, tooltip lines, text shown. |
+
+In game: `/jbcp` (help), `/jbcp log [n]`, `/jbcp refresh`, `/jbcp dump`.
+
+## Layout
+
+- `JustBetterCharacterPane/` is the addon and the junction target. Only files the game needs.
+  - `Core.lua`: start-up, saved data and default settings, `ns.On`, `ns.Command`, `ns.Safe`
+    (every entry point runs through it; an error is logged once, never raised into Blizzard's code).
+  - `ItemLink.lua`, `EnchantText.lua`, `Rules.lua`, `Log.lua`: pure.
+  - `Gear.lua`: reads one equipped item. `Pane.lua`: the text next to the slots, for both windows.
+  - `Debug.lua`: the dump. `Locales/enUS.lua`: all text and the word list for shortening.
+- `tests/`: `*_spec.lua`, run by `tests/run.lua`. `fake_game.lua` is the stand-in client.
+- `.luacheck-wow.lua`: generated list of every global Forever defines. A call to a function that
+  does not exist in Forever fails the lint.
+
+## Dev loop
+
+1. Edit, run `tools/check.ps1`.
+2. In game: `/reload`, open the character pane, wait two seconds (the dump), press Print Screen,
+   `/reload` again. The game writes saved data only on `/reload`, logout or exit, and the file on
+   disk was written by the code that ran *before* that reload.
+3. Read `luajit tools/saved.lua log` and `debug`, and the newest file in
+   `C:\Program Files (x86)\World of Warcraft\_forever_\Screenshots`. Claude cannot see the game:
+   the owner does the in-game step.
+
+## Client facts
+
+Source in brackets: [api] the pinned API lists, [ui] Blizzard's UI source (`Gethe/wow-ui-source`,
+branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forever item database.
+
+- [api] The global `GetDetailedItemLevelInfo` and `GetItemInfo` do **not** exist; the `C_Item`
+  versions do. Present: `C_TooltipInfo.GetHyperlink`, `GetInventoryItemLink` / `Quality` / `ID`,
+  `issecretvalue`, `GetMaxLevelForPlayerExpansion`, `C_AddOns`, `C_Timer`, `hooksecurefunc`.
+- [ui] `Enum.TooltipDataLineType.ItemEnchantmentPermanent` is 15.
+- [ui] The character pane is the modern two-pane window, not Classic's: `CharacterFrame` with
+  `LeftPaneHost` (398 wide) and `RightPaneHost` (233). `PaperDollItemsFrame` has frame level 100,
+  `CharacterModelScene` 50, so text on a slot draws over the model. Slots are 6 apart: left
+  column from x 24 (Head, Neck, Shoulder, Back, Chest, Shirt, Tabard, Wrist), right column at
+  -20 (Hands, Waist, Legs, Feet, Finger0/1, Trinket0/1), weapons at the bottom (y 30): MainHand
+  40 left of centre (60 for a class that uses ammo), then SecondaryHand and Ranged.
+  `CharacterAmmoSlot` (27 wide, 19 right of Ranged) is shown only when `UnitUsesAmmo("player")`.
+- [ui] Blizzard redraws a slot with the global `PaperDollItemSlotButton_Update(button)`, on
+  equipment, inventory, bag and cooldown events while the slot is shown. Bag buttons use it too.
+  A slot button's id (`GetID`) is the inventory slot id; an unused slot keeps 0.
+- [ui] The inspect window is the load-on-demand `Blizzard_InspectUI`, an older narrow frame:
+  `InspectFrame.unit`, slots `Inspect<Slot>Slot` (no ammo slot), model 231 wide, MainHand at
+  bottom left 108,16, weapons 5 apart. It redraws a slot with
+  `InspectPaperDollItemSlotButton_Update(button)`, on show, `INSPECT_READY` and
+  `UNIT_INVENTORY_CHANGED`.
+- [game, from saved data of another addon] An item string looks like
+  `item:271668::::::::60:1484::75:::::::`: enchant in field 2, a random suffix is a bonus id from
+  field 14 on.
+- [sim] Enchants by slot: see the header of `Rules.lua`. The owner's brief said shoulders take
+  nothing; the database lists the Argent Dawn resistance mantles for them (phase 1), so the slot
+  is "not expected" by default instead of impossible.
+
+### Not yet seen in game
+
+1. Do item tooltips from `C_TooltipInfo.GetHyperlink` mark the enchant line with type 15? If not,
+   `Gear.lua` falls back to comparing with the tooltip of the same item without its enchant; the
+   log says which was used ("found by type" / "found by diff").
+2. Does `ENCHANTED_TOOLTIP_LINE` exist, and how is an enchant line worded ("Enchanted: +7
+   Stamina" as in retail, or "+7 Stamina" as in Classic)? Logged at start and per enchant.
+3. Does the text fit: the weapon row, the hunter's ammo slot, the narrow inspect window.
+4. Is anything about worn gear Hidden in combat or in an instance?
+5. Are held-in-off-hand items really enchantable (the database has three "Enchant Off-Hand").
+
+## Release
+
+- Public repository `stdNullPtr/JustBetterCharacterPane` from the first commit.
+- Licence: all rights reserved, the strictest the owner could ask for ([LICENSE](LICENSE)). GitHub's
+  terms still let anyone view and fork a public repository on GitHub itself; the licence says so.
+  The addon itself must stay free of charge under Blizzard's policy.
+- `## Version` in the TOC carries `-dev` between releases. Keep `CHANGELOG.md` current.
+
+## Git
+
+- Commit after each working step, with the hook passing, and push to `main`.
+- Commits use the GitHub no-reply identity set in this repo's local config. Never put a
+  personal email in a command, and never mix `git config` with a network command in one call.
