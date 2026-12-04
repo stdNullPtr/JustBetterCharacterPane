@@ -28,6 +28,9 @@ Next to each gear slot you get:
 - **No enchant**, in red, where an item could be enchanted and is not. It knows what is new in
   Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
 
+On the header line, after "Level 60 Paladin", stands the **average item level** of everything
+worn, in the same colours.
+
 It works the same on the inspect window, so you can read another player's gear at a glance.
 
 ### Good to know

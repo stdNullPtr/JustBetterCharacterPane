@@ -24,8 +24,11 @@ writes and maintains the code and answers for its quality.
 1. **Done, seen in game 2026-12-04**: both windows, item level, enchant text, missing marker,
    log and `/jbcp dump`. The owner judged the second layout pass (wider text, two-line wrap)
    with "Looks good". Not released: the TOC still says `0.1.0-dev`. The owner then asked for
-   0.1.0 to be released and, in the same breath, for the item-level colour ramp. The ramp is
-   built and tested but **not yet seen in game**; the release waits for the owner's look at it.
+   0.1.0 to be released and, in the same breath, for the item-level colour ramp (seen in game
+   2026-12-04, working) and then for a total. The owner chose the **average item level** over a
+   GearScore-style sum ("Add it first"): it sits on the header line after Blizzard's level and
+   class text, in the ramp's colour. Built and tested but **not yet seen in game**; the release
+   waits for the owner's look at it.
 2. Settings in Blizzard's Settings panel: switches for the three texts, font size, which slots
    expect an enchant, marking below the level cap. The saved settings exist already (`Core.lua`).
 3. Release: `.pkgmeta` and packager, CurseForge project, screenshots, changelog, word lists for
@@ -160,8 +163,21 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
     weapon row overlaps the wrist row's height and has only 63 on each side; a horizontal line
     of the frame's art runs through the middle of the weapon row.
 
+- [api, ui] For a total: `GetAverageItemLevel()` (second return: equipped),
+  `C_PaperDollInfo.GetInspectItemLevel(unit)` and the event `PLAYER_AVG_ITEM_LEVEL_UPDATE` exist.
+  Forever's own stats pane does not show an average (its General block is health, mana and
+  movement speed). The header texts are `CharacterLevelText`, in the plain frame
+  `PaperDollLevelInfo` (strata HIGH), and `InspectLevelText`, 220 wide in a `ResizeLayoutFrame`.
+- Why not GearScore: its formula (read in TacoTip's source, 2026-12-05) is item level adjusted
+  by quality times a slot weight, summed, with colour brackets retuned per game version (1000
+  per bracket in Wrath, 200 in Classic). Using its tables would be copying, and our own weights
+  would give a number no other addon shows.
+
 ### Not yet seen in game
 
+0. Do the two average-item-level calls return real numbers in Forever, and by which rule (empty
+   slots, two-handers, the ranged slot)? A development build logs the game's number next to the
+   plain average of the worn items; when the game gives nothing, that plain average is shown.
 1. The hunter's layout: ammo slot shown, main hand 20 further left, scope text on the ranged slot.
 2. Is anything about worn gear Hidden in combat or in an instance?
 3. Are held-in-off-hand items really enchantable (the database has three "Enchant Off-Hand").

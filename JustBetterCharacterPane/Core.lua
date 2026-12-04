@@ -9,6 +9,8 @@ local LOG_CAPACITY = 500
 local DEFAULT_SETTINGS = {
     showItemLevel = true,
     showEnchant = true,
+    -- The average item level of the worn gear, after the window's "Level 60 Paladin" line.
+    showAverage = true,
     -- The red marker on an item that could be enchanted and is not.
     flagMissing = true,
     -- Below the level cap gear is replaced too fast to enchant, so the marker stays off there.

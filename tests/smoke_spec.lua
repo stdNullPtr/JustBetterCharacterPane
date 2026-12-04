@@ -103,6 +103,63 @@ t.test("without the character's level the item level falls back to the quality c
     noErrors(game)
 end)
 
+t.test("the header line shows the game's average item level in the ramp's colour", function()
+    local game = dressedGame()
+    game.averages.player = 61.34
+    game.load()
+    game.window("Character"):Show()
+
+    local summary = game.summary("Character")
+    t.equal(summary.text, "|cffb0b0b0Item level|r 61.3", "text")
+    t.equal(math.floor(summary.color[1] * 1000 + 0.5) / 1000, 0.313, "1.34 above level 60: just past rare")
+    -- "Level 60 Paladin" is 16 characters of 6: our text starts 8 after its right end.
+    t.equal(summary.point[1], "LEFT", "our text's point")
+    t.equal(summary.point[3], "CENTER", "the header's point")
+    t.equal(summary.point[4], 56, "offset from the header's centre")
+    t.equal(summary.parent, game.env.CharacterLevelText.parent, "inside the header's frame, to hide with it")
+
+    game.averages.player = 62.06
+    game.fire("PLAYER_AVG_ITEM_LEVEL_UPDATE")
+    t.equal(game.summary("Character").text, "|cffb0b0b0Item level|r 62.1", "after the game's update event")
+    noErrors(game)
+end)
+
+t.test("without an average from the game the worn items are averaged", function()
+    local game = dressedGame()
+    local ns = game.load()
+    game.window("Character"):Show()
+    -- Head 62, neck 60, ring 60, main hand 47, off hand 60, libram 55.
+    t.equal(game.summary("Character").text, "|cffb0b0b0Item level|r 57.3", "six items")
+
+    game.worn.player[MAIN_HAND] = nil
+    game.env.PaperDollItemSlotButton_Update(game.env.CharacterMainHandSlot)
+    t.equal(game.summary("Character").text, "|cffb0b0b0Item level|r 59.4", "after unequipping the weapon")
+
+    ns.db.settings.showAverage = false
+    ns.RefreshAll()
+    t.equal(game.summary("Character").text, "", "switched off")
+    noErrors(game)
+end)
+
+t.test("the inspect window shows the inspected player's average outside the header's layout frame", function()
+    local game = dressedGame()
+    game.load()
+    local host = game.window("Inspect")
+    game.env.InspectFrame.unit = "target"
+    game.levels.target = 44
+    game.averages.target = 41.25
+    game.loaded.Blizzard_InspectUI = true
+    game.fire("ADDON_LOADED", "Blizzard_InspectUI")
+    game.wear("target", HEAD, 200)
+    host:Show()
+
+    local summary = game.summary("Inspect")
+    t.equal(summary.text, "|cffb0b0b0Item level|r 41.3", "text")
+    t.equal(summary.parent, host, "in the window, not in the layout frame")
+    t.equal(#game.env.InspectLevelText.parent.children, 1, "the layout frame keeps only its own text")
+    noErrors(game)
+end)
+
 t.test("a slot follows Blizzard's own update when the item or its enchant changes", function()
     local game = dressedGame()
     game.load()

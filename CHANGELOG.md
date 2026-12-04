@@ -6,6 +6,8 @@
   window.
 - The item level is coloured by how high it is for the character's level, from grey through
   white, green and blue to purple. `/jbcp color quality` uses the item's quality colour instead.
+- The average item level of the worn gear on the header line of both windows, in the same
+  colours.
 - A red "No enchant" on items that could be enchanted in Forever and are not, at the level cap.
 - A long enchant wraps onto a second line; an enchant with two effects lists both
   ("+4 SP, +24 Armor").

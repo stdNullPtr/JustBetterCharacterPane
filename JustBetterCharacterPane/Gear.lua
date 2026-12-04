@@ -120,6 +120,22 @@ function Gear.read(unit, slotId, out)
     return true
 end
 
+--- The average item level of what `unit` wears as the game itself computes it, or nil when the
+--- game has none to give. `unit` is "player" or the unit being inspected.
+function Gear.averageLevel(unit)
+    local level
+    if unit == "player" then
+        local _, equipped = GetAverageItemLevel()
+        level = visible(equipped)
+    else
+        level = visible(C_PaperDollInfo.GetInspectItemLevel(unit))
+    end
+    if type(level) == "number" and level > 0 then
+        return level
+    end
+    return nil
+end
+
 --- The level of `unit`, or nil when the game hides it.
 function Gear.unitLevel(unit)
     return visible(UnitLevel(unit))

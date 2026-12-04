@@ -143,6 +143,8 @@ function Widget:GetUnboundedStringWidth()
     return #(self.text or "") * 6
 end
 
+Widget.GetStringWidth = Widget.GetUnboundedStringWidth
+
 for _, method in ipairs({ "SetAllPoints", "SetWordWrap", "SetMaxLines", "SetWidth", "SetJustifyH" }) do
     Widget[method] = function() end
 end
@@ -160,6 +162,7 @@ return function()
         items = {}, -- item id -> { level, quality, classID, subClassID, cached, name }
         enchants = {}, -- enchant id -> { text, marked }: marked lines carry the enchant line type
         worn = {}, -- unit -> slot id -> item string
+        averages = {}, -- unit -> the game's own average item level; none means the game says 0
         levels = { player = 60 },
         loaded = {},
         locale = "enUS",
@@ -223,6 +226,15 @@ return function()
     env.UnitLevel = function(unit)
         return game.levels[unit]
     end
+    env.GetAverageItemLevel = function()
+        local average = game.averages.player or 0
+        return average, average, 0
+    end
+    env.C_PaperDollInfo = {
+        GetInspectItemLevel = function(unit)
+            return game.averages[unit] or 0
+        end,
+    }
     env.C_AddOns = {
         GetAddOnMetadata = function()
             return game.version
@@ -312,6 +324,15 @@ return function()
         local window = env.CreateFrame("Frame", prefix .. "Frame")
         local host = env.CreateFrame("Frame", hostName, window)
         host.shown = false
+        -- The header line. The character pane keeps it in a plain frame, the inspect window in a
+        -- layout frame that sizes itself around its children.
+        local headerFrame = env.CreateFrame("Frame", prefix .. "HeaderFrame", host)
+        if prefix == "Inspect" then
+            headerFrame.Layout = function() end
+        end
+        local header = headerFrame:CreateFontString()
+        header.text = prefix == "Character" and "Level 60 Paladin" or "Level 44 Mage"
+        env[prefix .. "LevelText"] = header
         for slot, id in pairs(SLOT_IDS) do
             if not (prefix == "Inspect" and slot == "Ammo") then
                 local button = env.CreateFrame("Button", prefix .. slot .. "Slot", host)
@@ -375,6 +396,23 @@ return function()
             levelPoint = level.points[1],
             enchantPoint = enchant.points[1],
         }
+    end
+
+    --- The addon's text on a window's header line: { text, color, point, parent }.
+    function game.summary(prefix)
+        local header = assert(env[prefix .. "LevelText"], "no header for " .. prefix)
+        -- The addon's text is anchored to the header, in a frame it added to the header's frame or
+        -- to the window's host.
+        local host = env[prefix == "Character" and "PaperDollFrame" or "InspectPaperDollFrame"]
+        for _, parent in ipairs({ header.parent, host }) do
+            for _, child in ipairs(parent.children) do
+                local text = child.fontStrings[1]
+                if text and text.points[1] and text.points[1][2] == header then
+                    return { text = text.text, color = text.color, point = text.points[1], parent = parent }
+                end
+            end
+        end
+        return nil
     end
 
     --- The log lines of a level ("error", "warn", "info").
