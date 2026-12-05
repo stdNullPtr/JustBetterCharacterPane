@@ -146,7 +146,54 @@ t.test("without an average from the game the worn items are averaged, the ranged
 
     ns.db.settings.showAverage = false
     ns.RefreshAll()
-    t.equal(game.section().value, "", "switched off while playing: the section stays, empty")
+    t.equal(game.section().value, "", "switched off while playing: no value")
+    t.equal(game.section().listTop, -8, "and the list takes the section's room")
+    game.wheel(game.env.CharacterStatsPaneScrollBox.ScrollBox, 1)
+    t.equal(game.section().listTop, -8, "the wheel cannot bring an empty section back")
+
+    ns.db.settings.showAverage = true
+    ns.RefreshAll()
+    t.equal(game.section().value, "60.5", "switched on again")
+    t.equal(game.section().listTop, -77, "the section is back in view")
+    noErrors(game)
+end)
+
+t.test("below the level from which Blizzard shows item levels there is no average", function()
+    local game = dressedGame()
+    game.levels.player = 9
+    game.averages.player = 0.3
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.section().value, "", "level 9: no value")
+    t.equal(game.section().listTop, -8, "and no section: the list has the whole box")
+    t.equal(game.section().catcher.wheelEnabled, false, "the wheel is the list's")
+
+    -- Reaching level 10 brings it in.
+    game.levels.player = 10
+    game.averages.player = 14.2
+    game.fire("PLAYER_LEVEL_UP", 10)
+    game.runTimers()
+    t.equal(game.section().value, "14.2", "level 10: the average")
+    t.equal(game.section().listTop, -77, "in its section")
+    noErrors(game)
+end)
+
+t.test("the scroll bar spans the box from the section's top, not from the list's", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    local box = game.env.CharacterStatsPaneScrollBox
+    local point, relativeTo, relativePoint, x, y = box.ScrollBar:GetPoint(1)
+    t.equal(point, "TOPLEFT", "the bar's top anchor")
+    t.equal(relativeTo, game.section().catcher, "hung from our fixed frame, not from the list")
+    t.equal(relativePoint, "TOPRIGHT", "at the same corner")
+    t.equal(x, 5, "same offset to the right")
+    t.equal(y, -12, "same offset down")
+    local _, bottomTo = box.ScrollBar:GetPoint(2)
+    t.equal(bottomTo, box.ScrollBox, "the bar's bottom still follows the list")
+    -- Our fixed frame starts where Blizzard put the list's top, wherever the list's top is now.
+    local _, _, _, _, catcherTop = game.section().catcher:GetPoint(1)
+    t.equal(catcherTop, -8, "the fixed frame's top")
     noErrors(game)
 end)
 

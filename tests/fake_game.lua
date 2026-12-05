@@ -257,6 +257,7 @@ return function()
     end
     env.STAT_AVERAGE_ITEM_LEVEL = "Item Level"
     env.BaseScrollBoxEvents = { OnScroll = "OnScroll" }
+    env.MIN_PLAYER_LEVEL_FOR_ITEM_LEVEL_DISPLAY = 10
     env.hooksecurefunc = function(name, hook)
         local original = assert(env[name], "hooksecurefunc: no function " .. name)
         env[name] = function(...)
@@ -408,6 +409,10 @@ return function()
             box.ScrollBox = env.CreateFrame("Frame", nil, box)
             box.ScrollBox:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -8)
             box.ScrollBox:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -30, 30)
+            -- The scroll bar hangs from the list's right edge.
+            box.ScrollBar = env.CreateFrame("EventFrame", nil, box)
+            box.ScrollBar:SetPoint("TOPLEFT", box.ScrollBox, "TOPRIGHT", 5, -12)
+            box.ScrollBar:SetPoint("BOTTOMLEFT", box.ScrollBox, "BOTTOMRIGHT", 0, 0)
         end
         return host
     end

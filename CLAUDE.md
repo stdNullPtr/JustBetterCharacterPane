@@ -59,8 +59,15 @@ writes and maintains the code and answers for its quality.
      inspect window could be made larger. Answered: scaling adds no room and a true resize is
      a rebuild of Blizzard's window; fixed instead by showing such enchants as "+7 Dmg" and by
      narrowing an outer weapon's text when another addon's button is in its way.
-     **These two are not yet seen in game.** When approved it ships as 0.1.1, and that, not
-     0.1.0, is the version for CurseForge. Lesson: three placements were built before the
+     The scrolling was seen in game 2026-12-05 ("it does scroll now"), with one flaw: "at
+     first the bar is not leveled with the new element". Blizzard's scroll bar hangs from the
+     list's top edge; its top now hangs from a fixed frame of ours with the list's original
+     rect, so it spans the box whatever the section does. The same screenshots showed "Item
+     Level 0.3" on a new character (the game counts empty slots as zero): below
+     `MIN_PLAYER_LEVEL_FOR_ITEM_LEVEL_DISPLAY` (10, Blizzard's own rule) there is now no
+     average and no section.
+     **The bar, the level rule and the inspect fixes are not yet seen in game.** When approved
+     it ships as 0.1.1, and that, not 0.1.0, is the version for CurseForge. Lesson: three placements were built before the
      right one; for anything that adds to the window, describe the placement and get a yes
      before building.
    - Not on CurseForge yet: the owner creates the project (see "Release").
@@ -99,7 +106,8 @@ writes and maintains the code and answers for its quality.
 10. **Never taint.** No writes to Blizzard's frames or tables, no replaced functions (only
     `hooksecurefunc` and `HookScript`), and no call that opens a Blizzard panel from our code.
     One exception, in `Average.lua`: the top anchor of the stats list is moved, to make room for
-    the Item Level section and to slide that section in and out. **Never add an entry to
+    the Item Level section and to slide that section in and out, and the top anchor of the
+    list's scroll bar is hung from a frame of ours so that the bar keeps its full height. **Never add an entry to
     Blizzard's stat tables or to the list's data** (`PAPERDOLL_STATCATEGORIES`, the scroll
     box's element data): Blizzard's stat code would read it and run tainted from then on, and
     on this client tainted code may not touch hidden values, which health and mana are. For the

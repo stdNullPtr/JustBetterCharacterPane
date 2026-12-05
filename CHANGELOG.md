@@ -7,6 +7,8 @@
   the inspect window it is a figure with a small label beside the trinkets. (In 0.1.0 it was
   one line in the lower right corner of the character pane and on the header line of the
   inspect window.)
+- No average item level below level 10, as in Blizzard's own interface: with most slots still
+  empty the game's number is next to nothing.
 - An enchant written as a name with an amount in brackets shows the amount alone: a scope is
   "+7 Dmg".
 - The text of the main hand and ranged weapon ends short of a button another addon puts beside

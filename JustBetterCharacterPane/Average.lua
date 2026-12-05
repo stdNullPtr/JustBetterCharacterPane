@@ -80,21 +80,40 @@ local function createSection(pane)
     -- Takes the wheel before Blizzard's list does, while the section is (partly) in view. It
     -- lies over section and list but takes no clicks or hovering, so the stat rows still show
     -- their tooltips.
+    -- Its rect is section plus list, whatever the section's state: the list's rect as Blizzard
+    -- made it.
     local catcher = CreateFrame("Frame", nil, box)
-    catcher:SetPoint("TOPLEFT", clip, "TOPLEFT")
+    catcher:SetPoint("TOPLEFT", top.relativeTo, top.relativePoint, top.x, top.y)
     catcher:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT")
     catcher:SetFrameLevel(list:GetFrameLevel() + 20)
 
+    -- Blizzard's scroll bar hangs from the list's top edge, so with the section in view it would
+    -- start below the section. Its top is hung from that fixed rect instead, at the same offset:
+    -- the bar then spans the box from the section's top, where it is with the section away.
+    local bar = box.ScrollBar
+    if bar then
+        for i = 1, bar:GetNumPoints() do
+            local point, relativeTo, relativePoint, x, y = bar:GetPoint(i)
+            if relativeTo == list and relativePoint == "TOPRIGHT" then
+                bar:SetPoint(point, catcher, relativePoint, x, y)
+            end
+        end
+    end
+
     local hidden = 0 -- how much of the section has slid out of view, 0 to SECTION_HEIGHT
     local scrolled = false -- Blizzard's list is away from its top
+    local available = true -- there is an average to show; without one the section stays away
     local settleQueued = false
 
     local function apply()
         list:SetPoint("TOPLEFT", top.relativeTo, top.relativePoint, top.x, top.y - (SECTION_HEIGHT - hidden))
-        catcher:EnableMouseWheel(hidden < SECTION_HEIGHT and not scrolled)
+        catcher:EnableMouseWheel(available and hidden < SECTION_HEIGHT and not scrolled)
     end
 
     local function slide(amount)
+        if not available and amount < 0 then
+            return
+        end
         local target = math.max(0, math.min(SECTION_HEIGHT, hidden + amount))
         if target ~= hidden then
             hidden = target
@@ -168,6 +187,22 @@ local function createSection(pane)
     pane.setAverage = function(text, red, green, blue)
         value:SetText(text or "")
         value:SetTextColor(red, green, blue)
+        local nowAvailable = text ~= nil
+        if nowAvailable ~= available then
+            available = nowAvailable
+            if available then
+                -- An average has appeared (level 10 reached, or switched on): into view at the top.
+                if scrolled then
+                    apply()
+                else
+                    slide(-SECTION_HEIGHT)
+                end
+            else
+                -- A header over nothing would be worse than no section: the list takes the room.
+                hidden = SECTION_HEIGHT
+                apply()
+            end
+        end
     end
     ns.log:info("average", "%s: item level section above the stats list, %d high", pane.name, SECTION_HEIGHT)
     return true
@@ -231,6 +266,9 @@ end
 
 -- The number -----------------------------------------------------------------------------------
 
+-- The level from which Blizzard's own code shows an item level, should the client not say.
+local DEFAULT_MIN_LEVEL = 10
+
 --- The average over the worn items as the slots show them, and how many there are. Used when the
 --- game has no average of its own to give. The ranged slot is left out, as the game leaves it out
 --- of its own average (seen 2026-12-05: 59.50 for sixteen slots averaging 59.5 plus a 65 libram).
@@ -258,8 +296,13 @@ function Average.update(pane)
     end
     local unit = pane.unit()
     local settings = ns.db.settings
+    local unitLevel = unit and Gear.unitLevel(unit)
+    -- Blizzard's own rule in this client: no item level for a character below this level. With
+    -- most slots still empty the game's average is next to nothing (0.3 on a new character).
+    local minLevel = ns.Global("MIN_PLAYER_LEVEL_FOR_ITEM_LEVEL_DISPLAY") or DEFAULT_MIN_LEVEL
+    local tooLow = unitLevel ~= nil and unitLevel < minLevel
     local fromGame, own, count
-    if unit and settings.showAverage then
+    if unit and settings.showAverage and not tooLow then
         fromGame = Gear.averageLevel(unit)
         own, count = ownAverage(pane)
     end
@@ -273,7 +316,6 @@ function Average.update(pane)
     -- One decimal: a single upgrade moves the average by less than a whole level.
     local tenths = math.floor(average * 10 + 0.5)
     local red, green, blue = 1, 1, 1
-    local unitLevel = Gear.unitLevel(unit)
     if settings.levelColor == "level" and unitLevel then
         red, green, blue = ns.ColorForLead(average - unitLevel)
     end
