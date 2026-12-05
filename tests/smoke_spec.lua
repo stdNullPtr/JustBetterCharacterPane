@@ -158,23 +158,17 @@ t.test("without an average from the game the worn items are averaged, the ranged
     noErrors(game)
 end)
 
-t.test("below the level from which Blizzard shows item levels there is no average", function()
+-- The owner tests on new characters too, and wants the section there at every level. (A rule
+-- that hid it below level 10 was added unasked and taken out again the same day.)
+t.test("a new character has the section too, with the game's number however small", function()
     local game = dressedGame()
-    game.levels.player = 9
+    game.levels.player = 2
     game.averages.player = 0.3
     game.load()
     game.window("Character"):Show()
-    t.equal(game.section().value, "", "level 9: no value")
-    t.equal(game.section().listTop, -8, "and no section: the list has the whole box")
-    t.equal(game.section().catcher.wheelEnabled, false, "the wheel is the list's")
-
-    -- Reaching level 10 brings it in.
-    game.levels.player = 10
-    game.averages.player = 14.2
-    game.fire("PLAYER_LEVEL_UP", 10)
-    game.runTimers()
-    t.equal(game.section().value, "14.2", "level 10: the average")
+    t.equal(game.section().value, "0.3", "level 2: the game's average")
     t.equal(game.section().listTop, -77, "in its section")
+    t.equal(game.section().catcher.wheelEnabled, true, "which slides like on any character")
     noErrors(game)
 end)
 

@@ -191,7 +191,7 @@ local function createSection(pane)
         if nowAvailable ~= available then
             available = nowAvailable
             if available then
-                -- An average has appeared (level 10 reached, or switched on): into view at the top.
+                -- An average has appeared (switched on, or the first data arrived): into view.
                 if scrolled then
                     apply()
                 else
@@ -266,9 +266,6 @@ end
 
 -- The number -----------------------------------------------------------------------------------
 
--- The level from which Blizzard's own code shows an item level, should the client not say.
-local DEFAULT_MIN_LEVEL = 10
-
 --- The average over the worn items as the slots show them, and how many there are. Used when the
 --- game has no average of its own to give. The ranged slot is left out, as the game leaves it out
 --- of its own average (seen 2026-12-05: 59.50 for sixteen slots averaging 59.5 plus a 65 libram).
@@ -297,12 +294,8 @@ function Average.update(pane)
     local unit = pane.unit()
     local settings = ns.db.settings
     local unitLevel = unit and Gear.unitLevel(unit)
-    -- Blizzard's own rule in this client: no item level for a character below this level. With
-    -- most slots still empty the game's average is next to nothing (0.3 on a new character).
-    local minLevel = ns.Global("MIN_PLAYER_LEVEL_FOR_ITEM_LEVEL_DISPLAY") or DEFAULT_MIN_LEVEL
-    local tooLow = unitLevel ~= nil and unitLevel < minLevel
     local fromGame, own, count
-    if unit and settings.showAverage and not tooLow then
+    if unit and settings.showAverage then
         fromGame = Gear.averageLevel(unit)
         own, count = ownAverage(pane)
     end

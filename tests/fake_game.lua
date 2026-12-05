@@ -257,7 +257,6 @@ return function()
     end
     env.STAT_AVERAGE_ITEM_LEVEL = "Item Level"
     env.BaseScrollBoxEvents = { OnScroll = "OnScroll" }
-    env.MIN_PLAYER_LEVEL_FOR_ITEM_LEVEL_DISPLAY = 10
     env.hooksecurefunc = function(name, hook)
         local original = assert(env[name], "hooksecurefunc: no function " .. name)
         env[name] = function(...)
