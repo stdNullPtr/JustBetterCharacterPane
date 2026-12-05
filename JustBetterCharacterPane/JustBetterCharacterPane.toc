@@ -13,5 +13,6 @@ Rules.lua
 LevelColor.lua
 Core.lua
 Gear.lua
+Average.lua
 Pane.lua
 Debug.lua

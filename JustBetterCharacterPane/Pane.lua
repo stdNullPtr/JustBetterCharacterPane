@@ -2,7 +2,7 @@
 -- window. Blizzard's frames are left as they are: each slot only gets two text lines of ours.
 local _, ns = ...
 
-local L, Gear, Rules, LevelColor = ns.L, ns.Gear, ns.Rules, ns.LevelColor
+local L, Gear, Rules, LevelColor, Average = ns.L, ns.Gear, ns.Rules, ns.LevelColor, ns.Average
 
 -- Where the text sits relative to its slot. Both windows have the same arrangement: a column of
 -- slots on each side of the model with room towards the middle, and the weapons in a row below.
@@ -42,15 +42,6 @@ local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125 }
 -- slots, 63 from each and half a slot lower. Text centred on an outer weapon would run into the
 -- wrist's or trinket's own text, so there it hangs from the slot's bottom edge, on one line.
 local INSPECT_LAYOUT = { column = 105, top = 120, weapon = 92, weaponAtBottom = true }
-
--- The average item level stands left of the first trinket, at the model's lower right, where
--- gear score addons have shown their number since Wrath: the figure, with a small label under
--- it. Trinkets take no enchant, so that slot's own text is one short number, and the average is
--- centred this far left of the slot to leave that number clear (the label is about 52 wide, the
--- slot's number ends 22 from the slot).
-local AVERAGE_SLOT = "Trinket0"
-local AVERAGE_OFFSET = 63
-local LABEL_COLOR = { 0.69, 0.69, 0.69 }
 
 -- Distance from the slot's edge: clear of the border art around the icon.
 local GAP = 8
@@ -189,6 +180,11 @@ local info = {} -- reused for every read
 -- which follow what the player set up in the game's options.
 local palette = LevelColor.STANDARD
 
+--- The colour for an item level that is `lead` above the wearer's level.
+function ns.ColorForLead(lead)
+    return LevelColor.blend(lead, palette)
+end
+
 local function flagsMissing(unitLevel, settings)
     if not settings.flagMissing then
         return false
@@ -220,100 +216,6 @@ local function clear(widget)
     widget.itemLevel = nil
 end
 
--- Summary --------------------------------------------------------------------------------------
--- The average item level of the worn gear, beside the first trinket.
-
-local function createSummary(pane)
-    for i = 1, #pane.widgets do
-        local button = pane.widgets[i].button
-        if pane.widgets[i].name == AVERAGE_SLOT then
-            -- In the frame that holds the slots: it draws over the model and hides with the slots.
-            local parent = button:GetParent() or pane.host
-            local holder = CreateFrame("Frame", nil, parent)
-            holder:SetAllPoints(parent)
-            local figure = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            local label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            local fontFile = figure:GetFont()
-            if fontFile then
-                local size = ns.db.settings.fontSize
-                figure:SetFont(fontFile, size + 4, "OUTLINE")
-                label:SetFont(fontFile, size, "OUTLINE")
-            end
-            -- Stacked around the slot's middle, like the two lines of a slot's own text.
-            figure:SetPoint("BOTTOM", button, "LEFT", -AVERAGE_OFFSET, 1)
-            label:SetPoint("TOP", button, "LEFT", -AVERAGE_OFFSET, -1)
-            label:SetTextColor(LABEL_COLOR[1], LABEL_COLOR[2], LABEL_COLOR[3])
-            pane.summary, pane.summaryLabel = figure, label
-            return
-        end
-    end
-    ns.log:warn("pane", "%s: no %s slot, so no average item level is shown", pane.name, AVERAGE_SLOT)
-end
-
---- The average over the worn items as the slots show them, and how many there are. Used when the
---- game has no average of its own to give. The ranged slot is left out, as the game leaves it out
---- of its own average (seen 2026-12-05: 59.50 for sixteen slots averaging 59.5 plus a 65 libram).
-local function ownAverage(pane)
-    local sum, count = 0, 0
-    for i = 1, #pane.widgets do
-        local widget = pane.widgets[i]
-        local level = widget.itemLevel
-        if level and widget.kind ~= "RANGED" then
-            sum, count = sum + level, count + 1
-        end
-    end
-    if count == 0 then
-        return nil, 0
-    end
-    return sum / count, count
-end
-
-local function summarize(pane)
-    pane.summaryStale = false
-    local summary = pane.summary
-    if not summary then
-        return
-    end
-    local unit = pane.unit()
-    local settings = ns.db.settings
-    local fromGame, own, count
-    if unit and settings.showAverage then
-        fromGame = Gear.averageLevel(unit)
-        own, count = ownAverage(pane)
-    end
-    local average = fromGame or own
-    if not average then
-        summary:SetText("")
-        pane.summaryLabel:SetText("")
-        pane.summaryTenths = nil
-        return
-    end
-
-    -- One decimal: a single upgrade moves the average by less than a whole level.
-    local tenths = math.floor(average * 10 + 0.5)
-    summary:SetText(("%.1f"):format(tenths / 10))
-    pane.summaryLabel:SetText(L.ITEM_LEVEL)
-    local red, green, blue = 1, 1, 1
-    local unitLevel = Gear.unitLevel(unit)
-    if settings.levelColor == "level" and unitLevel then
-        red, green, blue = LevelColor.blend(average - unitLevel, palette)
-    end
-    summary:SetTextColor(red, green, blue)
-
-    if ns.isDevBuild and pane.summaryTenths ~= tenths then
-        ns.log:info(
-            "pane",
-            "%s average item level %.1f (the game says %s, the %d worn items average %s)",
-            pane.name,
-            tenths / 10,
-            fromGame and ("%.2f"):format(fromGame) or "nothing",
-            count,
-            own and ("%.2f"):format(own) or "nothing"
-        )
-    end
-    pane.summaryTenths = tenths
-end
-
 --- Brings one slot's text up to date. Runs inside Blizzard's own slot update, which fires often,
 --- so the usual case (same item as last time) returns after one comparison.
 local function show(pane, widget, force)
@@ -324,7 +226,7 @@ local function show(pane, widget, force)
     end
     widget.link = link
     widget.pending = false
-    pane.summaryStale = true
+    pane.averageStale = true
     if not link or not Gear.read(unit, widget.slotId, info) then
         clear(widget)
         return
@@ -397,7 +299,7 @@ function refreshPane(pane, force)
     for i = 1, #pane.widgets do
         show(pane, pane.widgets[i], force)
     end
-    summarize(pane)
+    Average.update(pane)
 end
 
 --- Reads every slot of both windows again, for example after a setting changed.
@@ -413,7 +315,8 @@ end
 --- Creates the text for a window's slots and follows Blizzard's updates of them.
 --- @param hostName string The frame that holds the slots; its OnShow means "window opened"
 --- @param updateName string Blizzard's global function that redraws one slot button
-local function setUp(pane, hostName, updateName)
+--- @param inStats boolean The window has Blizzard's stats list, which takes the average item level
+local function setUp(pane, hostName, updateName, inStats)
     local host = ns.Global(hostName)
     if not host then
         ns.log:warn("pane", "%s: frame %s not found, nothing is shown there", pane.name, hostName)
@@ -430,7 +333,7 @@ local function setUp(pane, hostName, updateName)
         end
     end
     pane.host = host
-    createSummary(pane)
+    Average.create(pane, inStats)
 
     host:HookScript("OnShow", function()
         pane.retries = 0
@@ -446,8 +349,8 @@ local function setUp(pane, hostName, updateName)
             local widget = pane.byButton[button]
             if widget then
                 ns.Safe(show, pane, widget, false)
-                if pane.summaryStale then
-                    ns.Safe(summarize, pane)
+                if pane.averageStale then
+                    ns.Safe(Average.update, pane)
                 end
             end
         end)
@@ -479,12 +382,12 @@ ns.modules[#ns.modules + 1] = function()
     end
     palette = ownPalette or LevelColor.STANDARD
 
-    setUp(character, "PaperDollFrame", "PaperDollItemSlotButton_Update")
+    setUp(character, "PaperDollFrame", "PaperDollItemSlotButton_Update", true)
 
     -- The inspect window is a separate Blizzard addon that loads the first time it is needed.
     local INSPECT_ADDON = "Blizzard_InspectUI"
     local function setUpInspect()
-        setUp(inspect, "InspectPaperDollFrame", "InspectPaperDollItemSlotButton_Update")
+        setUp(inspect, "InspectPaperDollFrame", "InspectPaperDollItemSlotButton_Update", false)
     end
     if C_AddOns.IsAddOnLoaded(INSPECT_ADDON) then
         setUpInspect()
@@ -505,7 +408,7 @@ ns.modules[#ns.modules + 1] = function()
     -- The game works out its average a moment after the gear changed.
     ns.On("PLAYER_AVG_ITEM_LEVEL_UPDATE", function()
         if character.host and character.host:IsVisible() then
-            ns.Safe(summarize, character)
+            ns.Safe(Average.update, character)
         end
     end)
 

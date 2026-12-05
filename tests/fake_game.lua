@@ -104,6 +104,29 @@ function Widget:ClearAllPoints()
     self.points = {}
 end
 
+function Widget:GetNumPoints()
+    return #self.points
+end
+
+function Widget:GetPoint(index)
+    local point = self.points[index]
+    if point then
+        return point[1], point[2], point[3], point[4], point[5]
+    end
+end
+
+function Widget:CreateTexture()
+    return newWidget(nil, self)
+end
+
+function Widget:SetAtlas(atlas)
+    self.atlas = atlas
+end
+
+function Widget:SetHeight(height)
+    self.height = height
+end
+
 function Widget:Show()
     self.shown = true
     if self.scripts.OnShow then
@@ -180,14 +203,21 @@ return function()
     env.print = function(...)
         game.printed[#game.printed + 1] = table.concat({ ... }, " ")
     end
-    env.CreateFrame = function(_, name, parent)
+    env.CreateFrame = function(_, name, parent, template)
         local frame = newWidget(name, parent)
         frames[#frames + 1] = frame
         if name then
             env[name] = frame
         end
+        -- Blizzard's category header template comes with its title text.
+        if template == "CharacterStatFrameCategoryTemplate" then
+            frame.Title = frame:CreateFontString()
+        elseif template ~= nil then
+            error("the stand-in does not know the template " .. tostring(template))
+        end
         return frame
     end
+    env.STAT_AVERAGE_ITEM_LEVEL = "Item Level"
     env.hooksecurefunc = function(name, hook)
         local original = assert(env[name], "hooksecurefunc: no function " .. name)
         env[name] = function(...)
@@ -333,7 +363,35 @@ return function()
         local updateName = prefix == "Character" and "PaperDollItemSlotButton_Update"
             or "InspectPaperDollItemSlotButton_Update"
         env[updateName] = function() end
+        -- The character pane's stats box with its list of stats inside, anchored as Blizzard does.
+        if prefix == "Character" and not game.noStatsList then
+            local box = env.CreateFrame("Frame", "CharacterStatsPaneScrollBox", window)
+            box.ScrollBox = env.CreateFrame("Frame", nil, box)
+            box.ScrollBox:SetPoint("TOPLEFT", box, "TOPLEFT", 10, -8)
+            box.ScrollBox:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -30, 30)
+        end
         return host
+    end
+
+    --- The addon's Item Level section in the character pane's stats box: { title, value, color },
+    --- or nil when there is none.
+    function game.section()
+        local box = env.CharacterStatsPaneScrollBox
+        if not box then
+            return nil
+        end
+        local title, value
+        for _, child in ipairs(box.children) do
+            if child.Title then
+                title = child.Title.text
+            elseif child ~= box.ScrollBox and child.fontStrings[1] then
+                value = child.fontStrings[1]
+            end
+        end
+        if not title or not value then
+            return nil
+        end
+        return { title = title, value = value.text, color = value.color }
     end
 
     --- Fires a game event at every frame registered for it.
@@ -392,8 +450,8 @@ return function()
     --- The addon's average item level of a window: the figure's { text, color, point }, the
     --- label's text, colour and point, and the frame the addon put them in.
     function game.summary(prefix)
-        local slot = assert(env[prefix .. "Trinket0Slot"], "no first trinket for " .. prefix)
-        -- Figure and label are anchored to the first trinket, in a frame the addon added to the
+        local slot = assert(env[prefix .. "Trinket1Slot"], "no second trinket for " .. prefix)
+        -- Figure and label are anchored to the second trinket, in a frame the addon added to the
         -- frame that holds the slots.
         local host = slot.parent
         for _, child in ipairs(host.children) do

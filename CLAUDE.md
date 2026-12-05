@@ -11,7 +11,11 @@ writes and maintains the code and answers for its quality.
   level, the enchant in short text ("Crusader", "+10 Sta"), and a red "No enchant" where Forever
   allows an enchant and the item has none.
 - **Blizzard's window stays as it is.** No reskin, no moved tabs, no replaced frames. The addon
-  adds text and nothing else. A feature that needs more than that is out of scope.
+  adds text, and one thing more that the owner asked for: the "Item Level" section retail has at
+  the top of the stats list. That section is built from Blizzard's own template, art and font,
+  and the stats list starts lower to make room. Whatever is added must look as if Blizzard had
+  put it there (the owner: "it must blend like the current interface"). A feature that needs
+  more than that is out of scope.
 - **Standalone.** No dependency on, or code shared with, any other addon or any other project of
   the owner. **No code copied from other addons**: learn what the game's API does from them,
   write our own.
@@ -39,11 +43,17 @@ writes and maintains the code and answers for its quality.
    - **After the release the owner rejected the corner** (with a screenshot of
      "Item level 59.5" under Pawn's button): "hm no i dont like it, usually it sits good right
      on the left of the first trinket you know, right where the WOTLK gearscore addon was".
-     Now, on both windows: the figure with a small grey "Item level" label under it, centred 63
-     left of the first trinket, stacked around the slot's middle. The header-line placement is
-     gone. **Not yet seen in game.** When approved it ships as 0.1.1, and that, not 0.1.0, is
-     the version for CurseForge. Lesson: the owner pictures this as the GearScore addon's badge,
-     so ask "where did GearScore have it" before placing anything of this kind.
+     Built as a figure with a small grey label, centred 63 left of the first trinket.
+   - **The owner saw that and found it "somehow off"** (it floated over the model's legs), then:
+     "OOH wait maybe retail style - edit the character stats pane and add a whole Item Level
+     section blizzard style?? and the inspect screen keeps the same but closer to the corner?",
+     and, with a screenshot of the stats pane: "it must blend like the current interface".
+     Now: on the character pane the average is an Item Level section at the top of the stats
+     list (`Average.lua`); on the inspect window the badge is right-aligned 26 left of the
+     slots, around the gap between the two trinkets (lower would hit the ranged weapon).
+     **Not yet seen in game.** When approved it ships as 0.1.1, and that, not 0.1.0, is the
+     version for CurseForge. Lesson: three placements were built before the right one; for
+     anything that adds to the window, describe the placement and get a yes before building.
    - Not on CurseForge yet: the owner creates the project (see "Release").
 2. Settings in Blizzard's Settings panel: switches for the texts, the colour choice, font size,
    which slots expect an enchant, marking below the level cap. The saved settings exist already
@@ -79,6 +89,11 @@ writes and maintains the code and answers for its quality.
    and one comparison (`show` in `Pane.lua`). No `OnUpdate`.
 10. **Never taint.** No writes to Blizzard's frames or tables, no replaced functions (only
     `hooksecurefunc` and `HookScript`), and no call that opens a Blizzard panel from our code.
+    One exception, in `Average.lua`: the anchors of the stats list are re-set once, at start-up
+    while the window is closed, to make room for the Item Level section. **Never add an entry
+    to Blizzard's stat tables or to the list's data** (`PAPERDOLL_STATCATEGORIES`, the scroll
+    box's element data): Blizzard's stat code would read it and run tainted from then on, and
+    on this client tainted code may not touch hidden values, which health and mana are.
 11. Follow Blizzard's addon policy: free of charge, readable code, no in-game ads.
 
 ### Code style
@@ -117,6 +132,8 @@ In game: `/jbcp` (help), `/jbcp color level` or `quality`, `/jbcp log [n]`, `/jb
     purple +10 and above). The owner asked for it ("from how shitty the item is up to some
     darkish purple", as GearScore-style addons do); the quality colour stays available.
   - `Gear.lua`: reads one equipped item. `Pane.lua`: the text next to the slots, for both windows.
+  - `Average.lua`: the average item level. Character pane: the Item Level section in the stats
+    list. Inspect window (no stats list): a badge beside the trinkets.
   - `Debug.lua`: the dump. `Locales/enUS.lua`: all text and the word list for shortening.
 - `tests/`: `*_spec.lua`, run by `tests/run.lua`. `fake_game.lua` is the stand-in client.
 - `.luacheck-wow.lua`: generated list of every global Forever defines. A call to a function that
@@ -185,6 +202,15 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
   Forever's own stats pane does not show an average (its General block is health, mana and
   movement speed). The header texts are `CharacterLevelText`, in the plain frame
   `PaperDollLevelInfo` (strata HIGH), and `InspectLevelText`, 220 wide in a `ResizeLayoutFrame`.
+- [ui] The stats list is `CharacterStatsPaneScrollBox` (a child of `CharacterFrame`, shown only
+  with the stats sidebar), with the list itself in its `.ScrollBox` (anchored 10, -8 and -30,
+  30 inside the box) and a border drawn by the box. `UpdateStats` rebuilds the list from the
+  global `PAPERDOLL_STATCATEGORIES` every time. A category header is
+  `CharacterStatFrameCategoryTemplate` (40 high, its text in `.Title`), a row is 23 high with
+  the stripe atlas `UI-Character-Info-Line-Bounce2` on odd rows. Retail's own item level block
+  still exists in the hidden, unused `CharacterStatsPane`: a header titled
+  `STAT_AVERAGE_ITEM_LEVEL` and a 29-high row with the atlas `UI-Character-Info-ItemLevel-Bounce`
+  and the font `Game15Font_o1`. Ours copies that composition.
 - Why not GearScore: its formula (read in TacoTip's source, 2026-12-05) is item level adjusted
   by quality times a slot weight, summed, with colour brackets retuned per game version (1000
   per bracket in Wrath, 200 in Classic). Using its tables would be copying, and our own weights

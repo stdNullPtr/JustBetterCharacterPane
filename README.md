@@ -11,8 +11,9 @@ Next to each gear slot:
 - a red **No enchant** where Forever allows an enchant and the item has none. This covers what
   is new in Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
 
-And the **average item level** of the worn gear, in the same colours, left of the first trinket
-on both windows: where gear score addons have always shown their number.
+And the **average item level** of the worn gear, in the same colours: as an "Item Level" section
+at the top of the character pane's stats list, the way retail shows it, and as a small figure
+beside the trinkets on the inspect window.
 
 The window keeps its look, its size and its tabs. Missing enchants are marked at the level cap
 only, where gear is kept long enough to enchant.

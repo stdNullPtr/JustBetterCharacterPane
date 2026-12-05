@@ -103,30 +103,33 @@ t.test("without the character's level the item level falls back to the quality c
     noErrors(game)
 end)
 
-t.test("the average item level stands left of the first trinket, figure over label", function()
+t.test("the character pane shows the average in an Item Level section of the stats list", function()
     local game = dressedGame()
     game.averages.player = 61.34
     game.load()
     game.window("Character"):Show()
 
-    local summary = game.summary("Character")
-    t.equal(summary.text, "61.3", "figure")
-    t.equal(summary.label, "Item level", "label")
-    t.equal(math.floor(summary.color[1] * 1000 + 0.5) / 1000, 0.313, "1.34 above level 60: just past rare")
-    t.equal(summary.labelColor[1], summary.labelColor[2], "the label is grey")
-    -- Stacked around the slot's middle, 63 left of the slot: the slot's own number stands between.
-    t.equal(summary.point[1], "BOTTOM", "the figure's point")
-    t.equal(summary.point[3], "LEFT", "the slot's point")
-    t.equal(summary.point[4], -63, "left of the slot")
-    t.equal(summary.point[5], 1, "figure above the slot's middle")
-    t.equal(summary.labelPoint[1], "TOP", "the label's point")
-    t.equal(summary.labelPoint[4], -63, "label under the figure")
-    t.equal(summary.labelPoint[5], -1, "label below the slot's middle")
-    t.equal(summary.parent, game.env.CharacterTrinket0Slot.parent, "in the frame that holds the slots")
+    local section = game.section()
+    t.equal(section.title, "Item Level", "the header carries the game's own wording")
+    t.equal(section.value, "61.3", "value")
+    t.equal(math.floor(section.color[1] * 1000 + 0.5) / 1000, 0.313, "1.34 above level 60: just past rare")
+    t.equal(game.summary("Character"), nil, "no badge on the model when the stats list has the section")
+
+    -- The list makes room: its top edge moves down by header and row (40 + 29), nothing else moves.
+    local list = game.env.CharacterStatsPaneScrollBox.ScrollBox
+    t.equal(list:GetNumPoints(), 2, "the list keeps its two anchors")
+    local point, _, _, x, y = list:GetPoint(1)
+    t.equal(point, "TOPLEFT", "first anchor")
+    t.equal(x, 10, "left edge unchanged")
+    t.equal(y, -77, "top edge 69 lower")
+    point, _, _, x, y = list:GetPoint(2)
+    t.equal(point, "BOTTOMRIGHT", "second anchor")
+    t.equal(x, -30, "right edge unchanged")
+    t.equal(y, 30, "bottom edge unchanged")
 
     game.averages.player = 62.06
     game.fire("PLAYER_AVG_ITEM_LEVEL_UPDATE")
-    t.equal(game.summary("Character").text, "62.1", "after the game's update event")
+    t.equal(game.section().value, "62.1", "after the game's update event")
     noErrors(game)
 end)
 
@@ -135,21 +138,42 @@ t.test("without an average from the game the worn items are averaged, the ranged
     local ns = game.load()
     game.window("Character"):Show()
     -- Head 62, neck 60, ring 60, main hand 47, off hand 60; the libram (55) does not count.
-    t.equal(game.summary("Character").text, "57.8", "five items")
+    t.equal(game.section().value, "57.8", "five items")
 
     game.worn.player[MAIN_HAND] = nil
     game.env.PaperDollItemSlotButton_Update(game.env.CharacterMainHandSlot)
-    t.equal(game.summary("Character").text, "60.5", "after unequipping the weapon")
+    t.equal(game.section().value, "60.5", "after unequipping the weapon")
 
     ns.db.settings.showAverage = false
     ns.RefreshAll()
-    local summary = game.summary("Character")
-    t.equal(summary.text, "", "figure switched off")
-    t.equal(summary.label, "", "label switched off")
+    t.equal(game.section().value, "", "switched off while playing: the section stays, empty")
     noErrors(game)
 end)
 
-t.test("the inspect window shows the inspected player's average in the same place", function()
+t.test("with the average switched off at start-up the stats list is left alone", function()
+    local game = dressedGame()
+    game.env.JustBetterCharacterPaneDB = { settings = { showAverage = false } }
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.section(), nil, "no section")
+    local _, _, _, _, y = game.env.CharacterStatsPaneScrollBox.ScrollBox:GetPoint(1)
+    t.equal(y, -8, "the list's top edge where Blizzard put it")
+    noErrors(game)
+end)
+
+t.test("a client without that stats list gets the badge on the character pane", function()
+    local game = newGame()
+    game.noStatsList = true
+    game.averages.player = 61.34
+    game.wear("player", HEAD, 200)
+    game.window("Character")
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.summary("Character").text, "61.3", "badge")
+    noErrors(game)
+end)
+
+t.test("the inspect window shows the average as a badge towards the model's lower right corner", function()
     local game = dressedGame()
     game.load()
     local host = game.window("Inspect")
@@ -161,10 +185,17 @@ t.test("the inspect window shows the inspected player's average in the same plac
     game.wear("target", HEAD, 200)
     host:Show()
 
-    local summary = game.summary("Inspect")
-    t.equal(summary.text, "41.3", "figure")
-    t.equal(summary.label, "Item level", "label")
-    t.equal(summary.point[2], game.env.InspectTrinket0Slot, "beside the inspected player's first trinket")
+    local badge = game.summary("Inspect")
+    t.equal(badge.text, "41.3", "figure")
+    t.equal(badge.label, "Item level", "label")
+    t.equal(badge.labelColor[1], badge.labelColor[2], "the label is grey")
+    -- Right-aligned 26 left of the slots, around the gap between the two trinkets.
+    t.equal(badge.point[1], "BOTTOMRIGHT", "the figure's point")
+    t.equal(badge.point[2], game.env.InspectTrinket1Slot, "hung from the second trinket")
+    t.equal(badge.point[3], "TOPLEFT", "the slot's point")
+    t.equal(badge.point[4], -26, "clear of the slots' own numbers")
+    t.equal(badge.labelPoint[1], "TOPRIGHT", "the label's point")
+    t.equal(badge.labelPoint[4], -26, "label under the figure")
     noErrors(game)
 end)
 
