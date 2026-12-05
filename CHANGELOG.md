@@ -3,9 +3,14 @@
 ## Unreleased
 
 - The average item level has moved. On the character pane it is now an "Item Level" section at
-  the top of the stats list, the way retail shows it. On the inspect window it is a figure with
-  a small label beside the trinkets. (In 0.1.0 it was one line in the lower right corner of the
-  character pane and on the header line of the inspect window.)
+  the top of the stats list, the way retail shows it, and it scrolls away with the list. On
+  the inspect window it is a figure with a small label beside the trinkets. (In 0.1.0 it was
+  one line in the lower right corner of the character pane and on the header line of the
+  inspect window.)
+- An enchant written as a name with an amount in brackets shows the amount alone: a scope is
+  "+7 Dmg".
+- The text of the main hand and ranged weapon ends short of a button another addon puts beside
+  it (Pawn's), instead of running over it.
 
 ## 0.1.0 (2026-12-05)
 

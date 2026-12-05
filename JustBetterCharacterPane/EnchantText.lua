@@ -61,6 +61,10 @@ function EnchantText.shorten(text, compiled)
             text = text:gsub(compiled[i][1], compiled[i][2])
         end
     end
+    -- "Scope (+7 Dmg)" says no more than "+7 Dmg": where a name is followed by an amount in
+    -- brackets, the amount is the enchant. ("Thorium Spike (20-30)" keeps its name: without
+    -- it the range would mean nothing.)
+    text = text:match("^[^%(%)]-%s*%(([+-]%d+%%?%s[^%(%)]+)%)$") or text
     -- The game writes the amount before the name for some enchants and after it for others. An
     -- enchant with two effects arrives here with a comma between them (the word list turns "and"
     -- into one). In each part a trailing amount moves to the front, so all enchants read alike.

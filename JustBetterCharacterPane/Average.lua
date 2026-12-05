@@ -15,9 +15,13 @@ ns.Average = Average
 
 -- Stats section --------------------------------------------------------------------------------
 
--- Blizzard's category header is 40 high and its item level row 29. The next category's header
--- follows without a gap, as the categories in the list follow each other.
-local HEADER_HEIGHT, ROW_HEIGHT, SECTION_GAP = 40, 29, 0
+-- Blizzard's category header is 40 high and its item level row 29.
+local HEADER_HEIGHT, ROW_HEIGHT = 40, 29
+local SECTION_HEIGHT = HEADER_HEIGHT + ROW_HEIGHT
+-- One notch of the mouse wheel moves Blizzard's list by two of its rows of 23.
+local WHEEL_STEP = 46
+-- Back at the top of the list and no further scrolling: the section returns after this long.
+local SETTLE_SECONDS = 0.4
 
 --- Builds the section and makes room for it. Returns false when the client's stats list is not
 --- the one this was written for.
@@ -25,41 +29,47 @@ local HEADER_HEIGHT, ROW_HEIGHT, SECTION_GAP = 40, 29, 0
 --- The section is NOT added to Blizzard's list of stats. That list is rebuilt by Blizzard's code
 --- from a global table, and an entry of ours in it would make that code run tainted: on this
 --- client tainted code may not touch hidden values, and health and mana are hidden, so their
---- rows would break. Instead the section is a frame of our own inside the stats box, and the
---- list's top edge moves down by the section's height. Only the list's anchors change (no field
---- of Blizzard's is written), once, at start-up, while the window is closed.
+--- rows would break. Instead the section is a frame of our own above the list, inside the stats
+--- box, and it is made to behave like the list's first section:
+---   * At the top, the mouse wheel first slides the section out (the list's top edge rises with
+---     it), then Blizzard's list scrolls as always. Scrolling up beyond the list's top slides the
+---     section back in.
+---   * Dragging the scroll bar away hides the section. Back at the top it returns.
+--- Only the list's top anchor changes (no field of Blizzard's is written). Our code never asks
+--- the list for a size: that would make the list lay itself out inside our call, and so tainted.
 local function createSection(pane)
     local box = ns.Global("CharacterStatsPaneScrollBox")
     local list = box and box.ScrollBox
-    if not list or list:GetNumPoints() == 0 then
+    if not list then
+        return false
+    end
+    local top
+    for i = 1, list:GetNumPoints() do
+        local point, relativeTo, relativePoint, x, y = list:GetPoint(i)
+        if point == "TOPLEFT" then
+            top = { relativeTo = relativeTo, relativePoint = relativePoint, x = x, y = y }
+        end
+    end
+    if not top then
         return false
     end
 
-    local points = {}
-    for i = 1, list:GetNumPoints() do
-        points[i] = { list:GetPoint(i) }
-    end
-    local drop = HEADER_HEIGHT + ROW_HEIGHT + SECTION_GAP
-    list:ClearAllPoints()
-    for i = 1, #points do
-        local point, relativeTo, relativePoint, x, y = unpack(points[i])
-        if point:find("TOP", 1, true) then
-            y = y - drop
-        end
-        list:SetPoint(point, relativeTo, relativePoint, x, y)
-    end
+    -- The section slides up behind this frame's top edge as the list's top edge rises.
+    local clip = CreateFrame("Frame", nil, box)
+    clip:SetClipsChildren(true)
+    clip:SetPoint("TOPLEFT", top.relativeTo, top.relativePoint, top.x, top.y)
+    clip:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT")
 
-    -- In the stats box, so it shows and hides with the stats (not with titles or the pet).
-    local header = CreateFrame("Frame", nil, box, "CharacterStatFrameCategoryTemplate")
-    header:SetPoint("BOTTOMLEFT", list, "TOPLEFT", 0, ROW_HEIGHT + SECTION_GAP)
-    header:SetPoint("BOTTOMRIGHT", list, "TOPRIGHT", 0, ROW_HEIGHT + SECTION_GAP)
+    local header = CreateFrame("Frame", nil, clip, "CharacterStatFrameCategoryTemplate")
+    header:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT", 0, ROW_HEIGHT)
+    header:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, ROW_HEIGHT)
     header:SetHeight(HEADER_HEIGHT)
     -- The game's own word for it, in the player's language.
     header.Title:SetText(ns.Global("STAT_AVERAGE_ITEM_LEVEL") or L.ITEM_LEVEL)
 
-    local row = CreateFrame("Frame", nil, box)
-    row:SetPoint("TOPLEFT", header, "BOTTOMLEFT")
-    row:SetPoint("TOPRIGHT", header, "BOTTOMRIGHT")
+    local row = CreateFrame("Frame", nil, clip)
+    row:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT")
+    row:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT")
     row:SetHeight(ROW_HEIGHT)
     local glow = row:CreateTexture(nil, "BORDER")
     glow:SetAtlas("UI-Character-Info-ItemLevel-Bounce", true)
@@ -67,11 +77,99 @@ local function createSection(pane)
     local value = row:CreateFontString(nil, "ARTWORK", "Game15Font_o1")
     value:SetPoint("CENTER", 0, -1)
 
+    -- Takes the wheel before Blizzard's list does, while the section is (partly) in view. It
+    -- lies over section and list but takes no clicks or hovering, so the stat rows still show
+    -- their tooltips.
+    local catcher = CreateFrame("Frame", nil, box)
+    catcher:SetPoint("TOPLEFT", clip, "TOPLEFT")
+    catcher:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT")
+    catcher:SetFrameLevel(list:GetFrameLevel() + 20)
+
+    local hidden = 0 -- how much of the section has slid out of view, 0 to SECTION_HEIGHT
+    local scrolled = false -- Blizzard's list is away from its top
+    local settleQueued = false
+
+    local function apply()
+        list:SetPoint("TOPLEFT", top.relativeTo, top.relativePoint, top.x, top.y - (SECTION_HEIGHT - hidden))
+        catcher:EnableMouseWheel(hidden < SECTION_HEIGHT and not scrolled)
+    end
+
+    local function slide(amount)
+        local target = math.max(0, math.min(SECTION_HEIGHT, hidden + amount))
+        if target ~= hidden then
+            hidden = target
+            apply()
+        end
+    end
+
+    catcher:SetScript("OnMouseWheel", function(_, delta)
+        -- Wheel down slides the section out, wheel up slides it in.
+        ns.Safe(slide, delta < 0 and WHEEL_STEP or -WHEEL_STEP)
+    end)
+
+    -- With the section out of view the wheel goes to Blizzard's list. At the list's top a wheel
+    -- up has nothing left to scroll there: that is the wheel reaching for our section.
+    list:HookScript("OnMouseWheel", function(_, delta)
+        if delta > 0 and not scrolled and hidden >= SECTION_HEIGHT then
+            ns.Safe(slide, -WHEEL_STEP)
+        end
+    end)
+
+    local function settle()
+        settleQueued = false
+        if not scrolled and hidden >= SECTION_HEIGHT then
+            slide(-SECTION_HEIGHT)
+        end
+    end
+
+    local function onScroll(_, percentage)
+        local nowScrolled = type(percentage) == "number" and percentage > 0.0005
+        if nowScrolled == scrolled then
+            return
+        end
+        scrolled = nowScrolled
+        if scrolled then
+            -- The list left its top (by wheel, or by the scroll bar with the section in view).
+            hidden = SECTION_HEIGHT
+            apply()
+        else
+            apply()
+            -- Back at the top. A wheel that keeps turning slides the section in step by step;
+            -- without one (the scroll bar was dragged, or the wheel stopped) it returns by itself.
+            if not settleQueued then
+                settleQueued = true
+                C_Timer.After(SETTLE_SECONDS, function()
+                    ns.Safe(settle)
+                end)
+            end
+        end
+    end
+
+    -- Blizzard's scroll box announces every scroll to registered callbacks, behind a taint
+    -- barrier of its own (CallbackRegistry). Without it the section still works, pinned.
+    local events = ns.Global("BaseScrollBoxEvents")
+    if events and events.OnScroll and type(list.RegisterCallback) == "function" then
+        list:RegisterCallback(events.OnScroll, function(owner, percentage)
+            ns.Safe(onScroll, owner, percentage)
+        end, clip)
+    else
+        ns.log:warn("average", "the stats list announces no scrolling: the item level section stays pinned")
+    end
+
+    -- Each time the stats are opened the section starts in view, if the list is at its top.
+    clip:SetScript("OnShow", function()
+        if not scrolled then
+            ns.Safe(slide, -SECTION_HEIGHT)
+        end
+    end)
+
+    apply()
+
     pane.setAverage = function(text, red, green, blue)
         value:SetText(text or "")
         value:SetTextColor(red, green, blue)
     end
-    ns.log:info("average", "%s: item level section in the stats list, which starts %d lower", pane.name, drop)
+    ns.log:info("average", "%s: item level section above the stats list, %d high", pane.name, SECTION_HEIGHT)
     return true
 end
 

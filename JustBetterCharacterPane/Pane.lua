@@ -37,11 +37,20 @@ local JUSTIFY = { RIGHT = "LEFT", LEFT = "RIGHT", TOP = "CENTER" }
 --
 -- Character pane: the columns' inner edges are 280 apart, and the weapon row lies below the
 -- wrist and trinket slots, so the outer weapons' text can run underneath those.
-local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125 }
+--
+-- `obstacle` names a button another addon puts where an outer weapon's text runs: Pawn hangs
+-- its button below the second trinket (or, by its own setting, below the wrist). When that
+-- button is there and level with the text, the text is narrowed to end short of it.
+local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125, obstacle = "PawnUI_InventoryPawnButton" }
 -- Inspect window: the columns are 246 apart. Its weapon row sits between the wrist and trinket
 -- slots, 63 from each and half a slot lower. Text centred on an outer weapon would run into the
 -- wrist's or trinket's own text, so there it hangs from the slot's bottom edge, on one line.
-local INSPECT_LAYOUT = { column = 105, top = 120, weapon = 92, weaponAtBottom = true }
+local INSPECT_LAYOUT =
+    { column = 105, top = 120, weapon = 92, weaponAtBottom = true, obstacle = "PawnUI_InspectPawnButton" }
+
+-- Space left between an outer weapon's text and another addon's button, and the least width the
+-- text keeps however little room there is.
+local OBSTACLE_GAP, MIN_TEXT_WIDTH = 3, 30
 
 -- Distance from the slot's edge: clear of the border art around the icon.
 local GAP = 8
@@ -109,8 +118,10 @@ local function createWidget(pane, button, spec)
         name = spec.name,
         side = spec.side,
         after = spec.after,
+        weapon = spec.weapon == true,
         atBottom = atBottom,
-        width = width,
+        width = width, -- of the enchant text now
+        fullWidth = width, -- of the enchant text with nothing in its way
         button = button,
         slotId = button:GetID(),
         kind = Rules.kindOfSlot[button:GetID()],
@@ -170,6 +181,45 @@ local function place(pane, widget, hasLevel, hasEnchant, wraps)
         level:SetPoint(textPoint, anchor, slotPoint, x, 0)
         enchant:SetPoint(textPoint, anchor, slotPoint, x, 0)
     end
+end
+
+--- How wide an outer weapon's enchant text may be: its full width, or less when another addon's
+--- button sits level with the text where it would run.
+local function roomFor(pane, widget)
+    local full = widget.fullWidth
+    local obstacle = pane.layout.obstacle and ns.Global(pane.layout.obstacle)
+    if not obstacle or not obstacle:IsShown() then
+        return full
+    end
+    local text = widget.enchant
+    local left, right, top, bottom = text:GetLeft(), text:GetRight(), text:GetTop(), text:GetBottom()
+    local theirLeft, theirRight, theirTop, theirBottom =
+        obstacle:GetLeft(), obstacle:GetRight(), obstacle:GetTop(), obstacle:GetBottom()
+    if not (left and right and top and bottom and theirLeft and theirRight and theirTop and theirBottom) then
+        return full -- one of the two is not on screen yet
+    end
+    -- Each is measured in its own scale: bring the button's numbers into the text's.
+    local scale = obstacle:GetEffectiveScale() / widget.button:GetEffectiveScale()
+    theirLeft, theirRight, theirTop, theirBottom =
+        theirLeft * scale, theirRight * scale, theirTop * scale, theirBottom * scale
+    if theirBottom >= top or theirTop <= bottom then
+        return full -- above or below the text
+    end
+    local room
+    if widget.side == "RIGHT" then
+        -- The text starts at its left edge and runs right.
+        if theirRight <= left then
+            return full
+        end
+        room = theirLeft - left - OBSTACLE_GAP
+    else
+        -- The text ends at its right edge and runs left.
+        if theirLeft >= right then
+            return full
+        end
+        room = right - theirRight - OBSTACLE_GAP
+    end
+    return math.max(MIN_TEXT_WIDTH, math.min(full, room))
 end
 
 -- Content --------------------------------------------------------------------------------------
@@ -264,8 +314,19 @@ local function show(pane, widget, force)
     widget.enchant:SetText(enchantText)
     widget.enchant:SetTextColor(color[1], color[2], color[3])
     -- The text's width on one line tells whether it wraps, without waiting for the game to lay it out.
-    local wraps = enchantText ~= "" and not widget.atBottom and widget.enchant:GetUnboundedStringWidth() > widget.width
-    place(pane, widget, levelText ~= "", enchantText ~= "", wraps)
+    local hasLevel, hasEnchant = levelText ~= "", enchantText ~= ""
+    local wraps = hasEnchant and not widget.atBottom and widget.enchant:GetUnboundedStringWidth() > widget.width
+    place(pane, widget, hasLevel, hasEnchant, wraps)
+    if widget.weapon and hasEnchant then
+        -- Now that the text has its place: is another addon's button in its way?
+        local width = roomFor(pane, widget)
+        if width ~= widget.width then
+            widget.width = width
+            widget.enchant:SetWidth(width)
+            wraps = not widget.atBottom and widget.enchant:GetUnboundedStringWidth() > width
+            place(pane, widget, hasLevel, hasEnchant, wraps)
+        end
+    end
 
     if info.pending and pane.retries < MAX_RETRIES then
         widget.pending = true

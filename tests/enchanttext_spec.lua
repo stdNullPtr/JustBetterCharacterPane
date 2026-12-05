@@ -65,6 +65,15 @@ t.test("shorten handles the wording Forever uses", function()
     end
 end)
 
+t.test("shorten keeps only the amount of a name followed by an amount in brackets", function()
+    local EnchantText, words = load()
+    t.equal(EnchantText.shorten("Scope (+7 Damage)", words), "+7 Dmg", "scope, as seen on an inspected hunter")
+    t.equal(EnchantText.shorten("Scope (+3% Hit)", words), "+3% Hit")
+    t.equal(EnchantText.shorten("Reinforced (+40 Armor)", words), "+40 Armor")
+    t.equal(EnchantText.shorten("Thorium Spike (20-30)", words), "Thorium Spike (20-30)", "a range is not an amount")
+    t.equal(EnchantText.shorten("Crusader", words), "Crusader", "no brackets")
+end)
+
 t.test("shorten lists the effects of an enchant that has two", function()
     local EnchantText, words = load()
     t.equal(EnchantText.shorten("Attack Power +10 and Armor +24", words), "+10 AP, +24 Armor")

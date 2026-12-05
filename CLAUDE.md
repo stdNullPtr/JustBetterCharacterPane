@@ -51,9 +51,18 @@ writes and maintains the code and answers for its quality.
      Now: on the character pane the average is an Item Level section at the top of the stats
      list (`Average.lua`); on the inspect window the badge is right-aligned 26 left of the
      slots, around the gap between the two trinkets (lower would hit the ranged weapon).
-     **Not yet seen in game.** When approved it ships as 0.1.1, and that, not 0.1.0, is the
-     version for CurseForge. Lesson: three placements were built before the right one; for
-     anything that adds to the window, describe the placement and get a yes before building.
+     Seen in game 2026-12-05: "i think it looks good", health and mana rows intact.
+   - Then two more requests. (1) "the section is fixed on top and not scrolled out of view
+     with the scroll bar there, can we make it more natural": the section now slides with the
+     wheel and hides while the list is scrolled (see `Average.lua`). (2) On the inspect window
+     a hunter's "Scope (+7 Dmg)" ran over Pawn's button, and the owner asked whether the whole
+     inspect window could be made larger. Answered: scaling adds no room and a true resize is
+     a rebuild of Blizzard's window; fixed instead by showing such enchants as "+7 Dmg" and by
+     narrowing an outer weapon's text when another addon's button is in its way.
+     **These two are not yet seen in game.** When approved it ships as 0.1.1, and that, not
+     0.1.0, is the version for CurseForge. Lesson: three placements were built before the
+     right one; for anything that adds to the window, describe the placement and get a yes
+     before building.
    - Not on CurseForge yet: the owner creates the project (see "Release").
 2. Settings in Blizzard's Settings panel: switches for the texts, the colour choice, font size,
    which slots expect an enchant, marking below the level cap. The saved settings exist already
@@ -89,11 +98,16 @@ writes and maintains the code and answers for its quality.
    and one comparison (`show` in `Pane.lua`). No `OnUpdate`.
 10. **Never taint.** No writes to Blizzard's frames or tables, no replaced functions (only
     `hooksecurefunc` and `HookScript`), and no call that opens a Blizzard panel from our code.
-    One exception, in `Average.lua`: the anchors of the stats list are re-set once, at start-up
-    while the window is closed, to make room for the Item Level section. **Never add an entry
-    to Blizzard's stat tables or to the list's data** (`PAPERDOLL_STATCATEGORIES`, the scroll
+    One exception, in `Average.lua`: the top anchor of the stats list is moved, to make room for
+    the Item Level section and to slide that section in and out. **Never add an entry to
+    Blizzard's stat tables or to the list's data** (`PAPERDOLL_STATCATEGORIES`, the scroll
     box's element data): Blizzard's stat code would read it and run tainted from then on, and
-    on this client tainted code may not touch hidden values, which health and mana are.
+    on this client tainted code may not touch hidden values, which health and mana are. For the
+    same reason **never ask the stats list for a size or position from our code** (`GetHeight`,
+    `GetDerivedScrollOffset` and the like): Blizzard's own comment says such calls can
+    dispatch the list's `OnSizeChanged` on the spot, which would lay the list out, and fill
+    its rows, inside our tainted call. What our code needs to know about the list's scrolling
+    it is told through the list's `OnScroll` callback.
 11. Follow Blizzard's addon policy: free of charge, readable code, no in-game ads.
 
 ### Code style
@@ -132,8 +146,10 @@ In game: `/jbcp` (help), `/jbcp color level` or `quality`, `/jbcp log [n]`, `/jb
     purple +10 and above). The owner asked for it ("from how shitty the item is up to some
     darkish purple", as GearScore-style addons do); the quality colour stays available.
   - `Gear.lua`: reads one equipped item. `Pane.lua`: the text next to the slots, for both windows.
-  - `Average.lua`: the average item level. Character pane: the Item Level section in the stats
-    list. Inspect window (no stats list): a badge beside the trinkets.
+  - `Average.lua`: the average item level. Character pane: the Item Level section above the
+    stats list, made to behave like the list's first section (the wheel slides it out before
+    the list scrolls and back in beyond the list's top; it hides while the list is scrolled
+    and returns at the top). Inspect window (no stats list): a badge beside the trinkets.
   - `Debug.lua`: the dump. `Locales/enUS.lua`: all text and the word list for shortening.
 - `tests/`: `*_spec.lua`, run by `tests/run.lua`. `fake_game.lua` is the stand-in client.
 - `.luacheck-wow.lua`: generated list of every global Forever defines. A call to a function that
@@ -211,6 +227,14 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
   still exists in the hidden, unused `CharacterStatsPane`: a header titled
   `STAT_AVERAGE_ITEM_LEVEL` and a 29-high row with the atlas `UI-Character-Info-ItemLevel-Bounce`
   and the font `Game15Font_o1`. Ours copies that composition.
+- [ui] Blizzard's scroll box (`Blizzard_SharedXML/Shared/Scroll/`): one wheel notch scrolls by
+  the pan extent times 2, two rows here. Every update triggers the event
+  `BaseScrollBoxEvents.OnScroll` with the scroll percentage (0 at the top). Callbacks are
+  registered with `RegisterCallback(event, func, owner)`; `CallbackRegistry.lua` inserts and
+  runs them behind taint barriers (`SecureInsertEvent`, `secureexecuterange`), so this is the
+  safe way for an addon to follow a scroll box.
+- [game, 2026-12-05] Moving the stats list's top anchor at start-up left the list working:
+  health and mana rows drew correctly with the section above them.
 - Why not GearScore: its formula (read in TacoTip's source, 2026-12-05) is item level adjusted
   by quality times a slot weight, summed, with colour brackets retuned per game version (1000
   per bracket in Wrath, 200 in Classic). Using its tables would be copying, and our own weights

@@ -199,6 +199,71 @@ t.test("the inspect window shows the average as a badge towards the model's lowe
     noErrors(game)
 end)
 
+-- The list's top edge is 8 below the box's when the section is out of view and 69 lower (77)
+-- when it is fully in view.
+t.test("the wheel slides the item level section out before the list scrolls, and back in", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    local list = game.env.CharacterStatsPaneScrollBox.ScrollBox
+    local catcher = game.section().catcher
+    t.equal(game.section().listTop, -77, "section in view")
+    t.equal(catcher.wheelEnabled, true, "our frame takes the wheel while the section is in view")
+
+    game.wheel(catcher, -1)
+    t.equal(game.section().listTop, -31, "one notch down: 46 of the section slid out")
+    game.wheel(catcher, 1)
+    t.equal(game.section().listTop, -77, "one notch up: back in view")
+    game.wheel(catcher, -1)
+    game.wheel(catcher, -1)
+    t.equal(game.section().listTop, -8, "two notches down: out of view")
+    t.equal(catcher.wheelEnabled, false, "now the wheel belongs to Blizzard's list")
+
+    -- The list is still at its own top, so a wheel up there can only mean our section.
+    game.wheel(list, 1)
+    t.equal(game.section().listTop, -54, "wheel up at the list's top slides the section back in")
+    t.equal(catcher.wheelEnabled, true, "and our frame takes the wheel again")
+    noErrors(game)
+end)
+
+t.test("the section stays out of view while the list is scrolled and returns at the top", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    local list = game.env.CharacterStatsPaneScrollBox.ScrollBox
+    local catcher = game.section().catcher
+
+    -- Dragging the scroll bar with the section in view.
+    game.scrollList(0.3)
+    t.equal(game.section().listTop, -8, "the list scrolled away: the section is out of view")
+    t.equal(catcher.wheelEnabled, false, "the wheel scrolls Blizzard's list")
+    game.wheel(list, 1)
+    t.equal(game.section().listTop, -8, "a wheel up in mid-list is the list's own business")
+
+    -- Back at the top without a wheel turning further: the section returns by itself.
+    game.scrollList(0)
+    t.equal(game.section().listTop, -8, "not at once")
+    game.runTimers()
+    t.equal(game.section().listTop, -77, "after a moment")
+    t.equal(catcher.wheelEnabled, true, "our frame takes the wheel again")
+
+    -- Back at the top with the wheel still turning: it slides in step by step instead.
+    game.scrollList(0.3)
+    game.scrollList(0)
+    game.wheel(list, 1)
+    t.equal(game.section().listTop, -54, "first notch beyond the top")
+    game.runTimers()
+    t.equal(game.section().listTop, -54, "the timer leaves a section that is already sliding alone")
+
+    -- Scrolled away again before the moment has passed: it stays out.
+    game.scrollList(0.3)
+    game.scrollList(0)
+    game.scrollList(0.2)
+    game.runTimers()
+    t.equal(game.section().listTop, -8, "still scrolled")
+    noErrors(game)
+end)
+
 t.test("a slot follows Blizzard's own update when the item or its enchant changes", function()
     local game = dressedGame()
     game.load()
@@ -334,6 +399,39 @@ t.test("the inspect window hangs the outer weapons' text from the slot's bottom 
     -- The character pane has the room to centre the same text on the slot.
     game.window("Character"):Show()
     t.equal(game.shown("CharacterMainHandSlot").enchantPoint[1], "TOPRIGHT", "character pane")
+    noErrors(game)
+end)
+
+t.test("an outer weapon's text ends short of another addon's button that is in its way", function()
+    local game = dressedGame()
+    game.enchants[664] = { text = "Enchanted: Scope (+7 Damage)", marked = true }
+    game.item(400, { level = 63, classID = 2, subClassID = 2 }) -- a bow
+    game.load()
+    local host = game.window("Inspect")
+    game.env.InspectFrame.unit = "target"
+    game.levels.target = 60
+    game.loaded.Blizzard_InspectUI = true
+    game.fire("ADDON_LOADED", "Blizzard_InspectUI")
+    game.wear("target", MAIN_HAND, 871, 1900)
+    game.wear("target", RANGED, 400, 664)
+    host:Show()
+
+    local ranged = game.shown("InspectRangedSlot")
+    t.equal(ranged.enchant, "+7 Dmg", "the scope, shortened")
+    t.equal(ranged.enchantWidth, 92, "nothing in the way: the full width")
+
+    -- Pawn's button, 50 to the right of where the text starts (every widget of the stand-in
+    -- starts at 100) and level with it.
+    local pawn = game.env.CreateFrame("Button", "PawnUI_InspectPawnButton", host)
+    pawn.left, pawn.right = 150, 190
+    game.fire("INSPECT_READY", "Player-1-0001")
+    t.equal(game.shown("InspectRangedSlot").enchantWidth, 47, "ends 3 short of the button")
+    t.equal(game.shown("InspectMainHandSlot").enchantWidth, 92, "the main hand runs the other way: untouched")
+
+    -- The same button below the text is not in its way.
+    pawn.top, pawn.bottom = 400, 380
+    game.fire("INSPECT_READY", "Player-1-0001")
+    t.equal(game.shown("InspectRangedSlot").enchantWidth, 92, "full width again")
     noErrors(game)
 end)
 

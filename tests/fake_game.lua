@@ -97,7 +97,14 @@ function Widget:SetTextColor(red, green, blue, alpha)
 end
 
 function Widget:SetPoint(point, relativeTo, relativePoint, x, y)
-    self.points[#self.points + 1] = { point, relativeTo, relativePoint, x, y }
+    local entry = { point, relativeTo, relativePoint, x, y }
+    for index, existing in ipairs(self.points) do
+        if existing[1] == point then
+            self.points[index] = entry
+            return
+        end
+    end
+    self.points[#self.points + 1] = entry
 end
 
 function Widget:ClearAllPoints()
@@ -168,10 +175,41 @@ end
 
 Widget.GetStringWidth = Widget.GetUnboundedStringWidth
 
-for _, method in ipairs({ "SetAllPoints", "SetWordWrap", "SetMaxLines", "SetWidth", "SetJustifyH" }) do
+function Widget:SetWidth(width)
+    self.width = width
+end
+
+function Widget:EnableMouseWheel(enabled)
+    self.wheelEnabled = enabled
+end
+
+function Widget:GetFrameLevel()
+    return self.frameLevel or 1
+end
+
+function Widget:SetFrameLevel(level)
+    self.frameLevel = level
+end
+
+--- Blizzard's scroll boxes announce scrolling to callbacks registered like this.
+function Widget:RegisterCallback(event, callback, owner)
+    self.callbacks = self.callbacks or {}
+    table.insert(self.callbacks, { event = event, callback = callback, owner = owner })
+end
+
+for _, method in ipairs({ "SetAllPoints", "SetWordWrap", "SetMaxLines", "SetJustifyH", "SetClipsChildren" }) do
     Widget[method] = function() end
 end
-for method, value in pairs({ GetLeft = 100, GetTop = 500, GetWidth = 37, GetHeight = 37, GetEffectiveScale = 1 }) do
+
+-- Where a widget is on screen. A test sets `left`, `right`, `top` or `bottom` on a widget to
+-- place it; everything else sits in the same spot.
+for method, field in pairs({ GetLeft = "left", GetRight = "right", GetTop = "top", GetBottom = "bottom" }) do
+    local default = ({ left = 100, right = 137, top = 500, bottom = 463 })[field]
+    Widget[method] = function(self)
+        return self[field] or default
+    end
+end
+for method, value in pairs({ GetWidth = 37, GetHeight = 37, GetEffectiveScale = 1 }) do
     Widget[method] = function()
         return value
     end
@@ -218,6 +256,7 @@ return function()
         return frame
     end
     env.STAT_AVERAGE_ITEM_LEVEL = "Item Level"
+    env.BaseScrollBoxEvents = { OnScroll = "OnScroll" }
     env.hooksecurefunc = function(name, hook)
         local original = assert(env[name], "hooksecurefunc: no function " .. name)
         env[name] = function(...)
@@ -380,18 +419,47 @@ return function()
         if not box then
             return nil
         end
-        local title, value
+        -- The addon's frames in the box: one holding header and value row, one taking the wheel.
+        local title, value, catcher
         for _, child in ipairs(box.children) do
-            if child.Title then
-                title = child.Title.text
-            elseif child ~= box.ScrollBox and child.fontStrings[1] then
-                value = child.fontStrings[1]
+            if child ~= box.ScrollBox then
+                if child.scripts.OnMouseWheel then
+                    catcher = child
+                end
+                for _, part in ipairs(child.children) do
+                    if part.Title then
+                        title = part.Title.text
+                    elseif part.fontStrings and part.fontStrings[1] then
+                        value = part.fontStrings[1]
+                    end
+                end
             end
         end
         if not title or not value then
             return nil
         end
-        return { title = title, value = value.text, color = value.color }
+        local _, _, _, _, listTop = box.ScrollBox:GetPoint(1)
+        return { title = title, value = value.text, color = value.color, catcher = catcher, listTop = listTop }
+    end
+
+    --- Turns the mouse wheel over a frame: the frame's own handler, then the hooks on it.
+    function game.wheel(frame, delta)
+        if frame.scripts.OnMouseWheel then
+            frame.scripts.OnMouseWheel(frame, delta)
+        end
+        for _, hook in ipairs(frame.hooks.OnMouseWheel or {}) do
+            hook(frame, delta)
+        end
+    end
+
+    --- Blizzard's stats list announces that it is now scrolled to `percentage` (0 is the top).
+    function game.scrollList(percentage)
+        local list = env.CharacterStatsPaneScrollBox.ScrollBox
+        for _, entry in ipairs(list.callbacks or {}) do
+            if entry.event == "OnScroll" then
+                entry.callback(entry.owner, percentage, 0.5, 0.1)
+            end
+        end
     end
 
     --- Fires a game event at every frame registered for it.
@@ -444,6 +512,7 @@ return function()
             enchantColor = enchant.color,
             levelPoint = level.points[1],
             enchantPoint = enchant.points[1],
+            enchantWidth = enchant.width,
         }
     end
 
