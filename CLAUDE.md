@@ -361,6 +361,20 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
 
 ## Git
 
-- Commit after each working step, with the hook passing, and push to `main`.
+- **A new feature is built on its own branch and reaches `main` as one squash-merged pull
+  request**, so that each feature is a single commit on `main` (the owner's rule, 2026-12-06:
+  "new features always through branches with a squash merge at the end. So features end up as
+  single commits"). The repository allows squash merges only (set that day; merge commits and
+  rebase merges are off).
+  - Branch `feature/<name>` from `main`. Commit after each working step with the hook passing,
+    and push the branch.
+  - Open the pull request when there is something to look at. Its title and body become the
+    one commit's message, so write them as that.
+  - The owner's game loads this checkout through the junction, so the branch that is checked
+    out is the one being tested. Squash-merge once the owner has seen it in game and said yes;
+    then delete the branch and go back to `main`.
+  - The settings page of 2026-12-06 went to `main` directly, before this rule.
+- What is not a feature (these notes, a release's version change) still goes straight to
+  `main`. This line is Claude's reading: the owner named only features.
 - Commits use the GitHub no-reply identity set in this repo's local config. Never put a
   personal email in a command, and never mix `git config` with a network command in one call.
