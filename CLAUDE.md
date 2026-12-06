@@ -27,9 +27,10 @@ writes and maintains the code and answers for its quality.
 
 ### Milestones
 
-1. **0.1.0, released 2026-12-05** (tag `v0.1.0`, GitHub release with the zip): both windows,
-   item level, enchant text, missing marker, colour ramp, average item level, log and
-   `/jbcp dump`. How the owner steered it, for the taste it shows:
+1. **0.1.1, released 2026-12-06** (tag `v0.1.1`, GitHub release with the zip; 0.1.0 of
+   2026-12-05 was superseded a day later and is not the one for CurseForge): both windows,
+   item level in the slot's box, enchant text beside it, missing marker, colour ramp, average
+   item level, log and `/jbcp dump`. How the owner steered it, for the taste it shows:
    - Second layout pass (wider text, two-line wrap): "Looks good".
    - Asked for the item-level colour ramp ("from how shitty the item is up to some darkish
      purple"); saw it working.
@@ -82,12 +83,14 @@ writes and maintains the code and answers for its quality.
    - In the same message the owner asked for the item level inside the item's box ("I think it
      will look better"). Done: top left corner of the slot, the corner Bagnon uses in the
      owner's bags; the enchant alone stays beside the slot, centred on it.
-     **The item level in the box and the inspect fixes (scope text, Pawn's button) are not yet
-     seen in game.** The log does show the game's text for the scope, "Enchanted: Scope (+7
-     Damage)", and no error in any session so far. When approved it ships as
-     0.1.1, and that, not 0.1.0, is the version for CurseForge. Lesson: three placements were built before the
-     right one; for anything that adds to the window, describe the placement and get a yes
-     before building.
+     Seen in game 2026-12-06: "Looks right". Released as 0.1.1 on that.
+   - **Not confirmed by the owner or by a log at release time:** the inspect window's fixes
+     (the scope shown as "+7 Dmg", weapon text ending short of Pawn's button). They are covered
+     by tests only. The log does show the game's text for the scope, "Enchanted: Scope (+7
+     Damage)", and no error or warning in any session up to 2026-12-06, the last one on a new
+     client build (71309).
+   - Lesson: three placements of the average were built before the right one; for anything
+     that adds to the window, describe the placement and get a yes before building.
    - Not on CurseForge yet: the owner creates the project (see "Release").
 2. Settings in Blizzard's Settings panel: switches for the texts, the colour choice, font size,
    which slots expect an enchant, marking below the level cap. The saved settings exist already
@@ -270,10 +273,12 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
 
 0. `GetAverageItemLevel()` works for the player [game, 2026-12-05]: its second return was
    59.50 for sixteen slots averaging exactly 59.5 plus a libram of 65, so the game leaves the
-   ranged slot out. Still open: how it counts an empty slot and a two-hander, and whether
-   `C_PaperDollInfo.GetInspectItemLevel` returns a real number (no inspect in that session). A
-   development build logs the game's number next to our own average; when the game gives
-   nothing, our own (also without the ranged slot) is shown.
+   ranged slot out. An empty slot counts as zero: a new character with a few level 1 to 5
+   items got 0.31, 0.62, 0.94 (sixteenths). `C_PaperDollInfo.GetInspectItemLevel` works too
+   [game, 2026-12-05]: 34.00 and 57.00 for two inspected players. Right after login the
+   player's call can give nothing for a moment; then our own average (also without the ranged
+   slot, but over worn items only) is shown until the game's arrives. Still open: how the game
+   counts a two-hander. A development build logs the game's number next to our own.
 1. The hunter's layout: ammo slot shown, main hand 20 further left, scope text on the ranged slot.
 2. Is anything about worn gear Hidden in combat or in an instance?
 3. Are held-in-off-hand items really enchantable (the database has three "Enchant Off-Hand").

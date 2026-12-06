@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Nothing yet.
+
 ## 0.1.1 (2026-12-06)
 
 - The item level now stands inside each slot's box, in its top left corner. The enchant keeps
