@@ -537,3 +537,267 @@ t.test("a release build logs no per-slot lines and does not dump by itself", fun
     end
     noErrors(game)
 end)
+
+-- The settings page ----------------------------------------------------------------------------
+
+t.test("the settings page lists every setting, in the addon list of the game's Settings window", function()
+    local game = dressedGame()
+    game.load()
+    local page = game.page()
+    t.equal(page.name, "JustBetter Character Pane", "the page's name")
+    t.equal(page.inAddOnList, true, "listed under AddOns")
+    t.equal(
+        table.concat(game.pageRows(), "\n"),
+        table.concat({
+            "[Gear slots]",
+            "[x] Item level",
+            "[ ] Colour item levels by quality",
+            "[x] Enchant",
+            "Text size: 10",
+            "[Average item level]",
+            "[x] Average item level",
+            "[Missing enchants]",
+            "[x] Mark missing enchants",
+            "[ ] Below the level cap too",
+            "[Slots that should have an enchant]",
+            "[x] Head",
+            "[x] Neck",
+            "[ ] Shoulder",
+            "[x] Back",
+            "[x] Chest",
+            "[x] Wrist",
+            "[x] Hands",
+            "[x] Legs",
+            "[x] Feet",
+            "[x] Main Hand",
+            "[x] Off Hand",
+            "[x] Ranged",
+        }, "\n"),
+        "the page"
+    )
+    for _, row in ipairs(page.rows) do
+        if row.setting and (row.tooltip == nil or row.tooltip == "") then
+            error("the control " .. row.name .. " has no tooltip")
+        end
+    end
+    t.equal(game.delegatedCalls, 0, "a client without CreateSecureDelegate makes the rows directly")
+    noErrors(game)
+end)
+
+t.test("where the client has CreateSecureDelegate the rows are made through it", function()
+    local game = dressedGame()
+    game.withSecureDelegate()
+    game.load()
+    t.equal(#game.page().rows, 23, "all rows")
+    -- 4 headers, 18 checkboxes, the slider with its options and their label.
+    t.equal(game.delegatedCalls, 4 + 18 + 3, "calls through the delegate")
+    noErrors(game)
+end)
+
+t.test("a secure delegate that hands nothing back is given up on, and the page is whole", function()
+    local game = dressedGame()
+    game.withSecureDelegate(true)
+    game.load()
+    t.equal(#game.page().rows, 23, "all rows")
+    t.equal(game.delegatedCalls, 1, "tried once")
+    t.equal(#game.logged("warn"), 1, "one warning")
+    t.equal(game.pageRows()[5], "Text size: 10", "the slider is there")
+    noErrors(game)
+end)
+
+t.test("the page uses the game's own slot names and ours where the game has none", function()
+    local game = dressedGame()
+    game.env.INVTYPE_HEAD = "Kopf"
+    game.env.INVTYPE_NECK = nil
+    game.load()
+    local rows = game.pageRows()
+    t.equal(rows[12], "[x] Kopf", "the game's word")
+    t.equal(rows[13], "[x] Neck", "our word")
+    noErrors(game)
+end)
+
+t.test("a client without the Settings functions gets no page, and a warning in the log", function()
+    local game = dressedGame()
+    game.env.Settings = nil
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.page(), nil, "no page")
+    t.equal(game.shown("CharacterHeadSlot").level, "62", "the display works without it")
+    t.equal(#game.logged("warn"), 1, "one warning")
+    game.env.SlashCmdList.JUSTBETTERCHARACTERPANE("options")
+    noErrors(game)
+end)
+
+t.test("the switches for item level, enchant and missing enchants show at once", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterHeadSlot").level, "62", "item level, before")
+
+    game.choose("Item level", false)
+    t.equal(game.shown("CharacterHeadSlot").level, "", "item level off")
+    t.equal(game.shown("CharacterNeckSlot").enchant, "+6 SP", "the enchant stays")
+    game.choose("Item level", true)
+    t.equal(game.shown("CharacterHeadSlot").level, "62", "item level on again")
+
+    -- The enchant text and the marker for a missing one have a switch each.
+    game.choose("Enchant", false)
+    t.equal(game.shown("CharacterNeckSlot").enchant, "", "enchant off")
+    t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "the marker stays")
+    game.choose("Mark missing enchants", false)
+    t.equal(game.shown("CharacterHeadSlot").enchant, "", "marker off")
+    game.choose("Enchant", true)
+    t.equal(game.shown("CharacterNeckSlot").enchant, "+6 SP", "enchant on again")
+    t.equal(game.shown("CharacterHeadSlot").enchant, "", "and still no marker")
+    noErrors(game)
+end)
+
+t.test("the level cap switch and the slot switches decide where a missing enchant is marked", function()
+    local game = dressedGame()
+    game.levels.player = 59
+    local ns = game.load()
+    game.window("Character"):Show()
+    t.equal(game.shown("CharacterHeadSlot").enchant, "", "level 59")
+    game.choose("Below the level cap too", true)
+    t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "level 59 with the switch on")
+
+    game.choose("Head", false)
+    t.equal(game.shown("CharacterHeadSlot").enchant, "", "head no longer expected")
+    t.equal(ns.db.settings.slots.HEAD, false, "the choice is saved")
+    game.choose("Head", true)
+    t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "head expected again")
+    -- Back to the addon's own choice: nothing is kept, so the slot follows the addon from here on.
+    t.equal(ns.db.settings.slots.HEAD, nil, "nothing saved for the addon's own choice")
+
+    game.wear("player", 3, 204)
+    game.env.PaperDollItemSlotButton_Update(game.env.CharacterShoulderSlot)
+    t.equal(game.shown("CharacterShoulderSlot").enchant, "", "shoulders are not expected")
+    game.choose("Shoulder", true)
+    t.equal(game.shown("CharacterShoulderSlot").enchant, "No enchant", "shoulders expected by choice")
+    t.equal(ns.db.settings.slots.SHOULDER, true, "that choice is saved")
+    noErrors(game)
+end)
+
+t.test("the colour switch and /jbcp color are one setting", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    -- The head is level 62 on a level 60 character: between blue (0.3) and purple (0.4) by level.
+    t.equal(redOf(game, "CharacterHeadSlot"), 0.32, "by level")
+    local setting = game.choose("Colour item levels by quality", true)
+    t.equal(redOf(game, "CharacterHeadSlot"), 0.4, "by quality: an epic")
+    game.env.SlashCmdList.JUSTBETTERCHARACTERPANE("color level")
+    t.equal(redOf(game, "CharacterHeadSlot"), 0.32, "by level again")
+    t.equal(setting:GetValue(), false, "the page shows what the command set")
+    noErrors(game)
+end)
+
+t.test("the text size slider resizes the slots' text and the inspect window's badge", function()
+    local game = dressedGame()
+    local ns = game.load()
+    local host = game.window("Inspect")
+    game.env.InspectFrame.unit = "target"
+    game.levels.target = 60
+    game.averages.target = 55
+    game.loaded.Blizzard_InspectUI = true
+    game.fire("ADDON_LOADED", "Blizzard_InspectUI")
+    game.wear("target", HEAD, 200)
+    host:Show()
+    game.window("Character"):Show()
+
+    local function sizes()
+        local holder = game.env.CharacterHeadSlot.children[1]
+        local badge
+        for _, child in ipairs(host.children) do
+            if child.fontStrings[2] and child.fontStrings[1].points[1][2] == game.env.InspectTrinket1Slot then
+                badge = child
+            end
+        end
+        return table.concat({
+            holder.fontStrings[1].font[2],
+            holder.fontStrings[2].font[2],
+            badge.fontStrings[1].font[2],
+            badge.fontStrings[2].font[2],
+        }, " ")
+    end
+    t.equal(sizes(), "11 10 14 10", "item level, enchant, badge figure, badge label")
+    game.choose("Text size", 13)
+    t.equal(sizes(), "14 13 17 13", "after the slider")
+    t.equal(ns.db.settings.fontSize, 13, "saved")
+    -- The window hands over whatever the slider is at; only whole sizes on offer are kept.
+    game.choose("Text size", 99.4)
+    t.equal(ns.db.settings.fontSize, 14, "kept within what is on offer")
+    noErrors(game)
+end)
+
+t.test("the average's switch takes the section away and brings it back", function()
+    local game = dressedGame()
+    game.averages.player = 58.5
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.section().value, "58.5", "the section, before")
+    t.equal(game.section().listTop, -77, "the list starts below the section")
+
+    game.choose("Average item level", false)
+    t.equal(game.section().value, "", "no number")
+    t.equal(game.section().listTop, -8, "the list has its room back")
+    game.choose("Average item level", true)
+    t.equal(game.section().value, "58.5", "the number again")
+    t.equal(game.section().listTop, -77, "and the section's room")
+    noErrors(game)
+end)
+
+t.test("an average switched off at start-up gets its section when it is switched on", function()
+    local game = dressedGame()
+    game.averages.player = 58.5
+    game.env.JustBetterCharacterPaneDB = { settings = { showAverage = false } }
+    game.load()
+    game.window("Character"):Show()
+    t.equal(game.section(), nil, "no section at first")
+    game.choose("Average item level", true)
+    t.equal(game.section().value, "58.5", "built and filled")
+    noErrors(game)
+end)
+
+t.test("a setting that does not change is neither logged nor applied again", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    local function optionLines()
+        local count = 0
+        for _, line in ipairs(game.logged("info")) do
+            if line:find("|options|JBCP_", 1, true) then
+                count = count + 1
+            end
+        end
+        return count
+    end
+    game.choose("Text size", 10)
+    game.choose("Item level", true)
+    t.equal(optionLines(), 0, "nothing changed")
+    game.choose("Text size", 12)
+    t.equal(optionLines(), 1, "one change")
+    noErrors(game)
+end)
+
+t.test("the Defaults button of the Settings window puts every setting back", function()
+    local game = dressedGame()
+    local ns = game.load()
+    game.window("Character"):Show()
+    game.choose("Item level", false)
+    game.choose("Colour item levels by quality", true)
+    game.choose("Text size", 14)
+    game.choose("Shoulder", true)
+    game.choose("Head", false)
+    for _, row in ipairs(game.page().rows) do
+        if row.setting then
+            row.setting:SetValueToDefault()
+        end
+    end
+    local settings = ns.db.settings
+    t.equal(settings.showItemLevel, true, "item level")
+    t.equal(settings.levelColor, "level", "colour")
+    t.equal(settings.fontSize, 10, "text size")
+    t.equal(next(settings.slots), nil, "no slot choice left")
+    noErrors(game)
+end)

@@ -15,4 +15,5 @@ Core.lua
 Gear.lua
 Average.lua
 Pane.lua
+Options.lua
 Debug.lua

@@ -53,3 +53,15 @@ replacing it.
 
 Open an issue on GitHub (link above). The form there says how to attach what `/jbcp dump`
 saves, which shows what the addon read from the game.
+
+## For 0.2.0 (not released yet)
+
+The text above describes 0.1.1. When 0.2.0 is released, replace the last "Good to know" item
+with this one:
+
+- Everything can be switched in the game's Options window, under AddOns: each text on or off,
+  item levels coloured by level or by item quality, the text size, missing enchants below
+  level 60 too, and which slots should have an enchant. `/jbcp` lists the commands.
+
+and change the first "Good to know" item to: "Missing enchants are marked at level 60 only
+unless you choose otherwise. Below that, gear is replaced too fast to enchant."

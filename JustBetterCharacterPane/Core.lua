@@ -9,9 +9,11 @@ local LOG_CAPACITY = 500
 local DEFAULT_SETTINGS = {
     showItemLevel = true,
     showEnchant = true,
-    -- The average item level of the worn gear, after the window's "Level 60 Paladin" line.
+    -- The average item level of the worn gear: a section of the character pane's stats list,
+    -- a figure beside the trinkets on the inspect window.
     showAverage = true,
-    -- The red marker on an item that could be enchanted and is not.
+    -- The red marker on an item that could be enchanted and is not. Shown with or without the
+    -- enchant text.
     flagMissing = true,
     -- Below the level cap gear is replaced too fast to enchant, so the marker stays off there.
     flagBelowMaxLevel = false,
@@ -22,6 +24,8 @@ local DEFAULT_SETTINGS = {
     -- Slot kind -> boolean, replacing an entry of Rules.defaults.
     slots = {},
 }
+--- What a setting is before the player changes it; the settings page offers these as defaults.
+ns.defaultSettings = DEFAULT_SETTINGS
 
 -- Events ---------------------------------------------------------------------------------------
 -- One frame for the whole addon. Modules subscribe with ns.On; nothing polls.

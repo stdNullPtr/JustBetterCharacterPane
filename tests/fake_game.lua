@@ -318,6 +318,183 @@ return function()
         end,
     }
 
+    -- Blizzard's Settings window ---------------------------------------------------------------
+    -- Only what an addon may use without tainting the window: categories, settings and rows that
+    -- go in through Blizzard's own registration. The helpers that put a row on a page from the
+    -- addon's own code (Settings.CreateCheckbox, CreateSlider, CreateDropdown) are missing on
+    -- purpose, and so is opening the window (Settings.OpenToCategory): reading any name the
+    -- stand-in does not have raises an error.
+    game.pages = {} -- the registered categories, each { name, rows, inAddOnList }
+    game.variables = {} -- variable -> setting
+    game.delegatedCalls = 0 -- calls made through CreateSecureDelegate, when the test provides it
+
+    local madeHere = {} -- categories, settings, option tables and rows the stand-in made
+    local function made(object)
+        madeHere[object] = true
+        return object
+    end
+
+    local Setting = {}
+    Setting.__index = Setting
+    function Setting:GetVariableType()
+        return self.variableType
+    end
+    function Setting:GetName()
+        return self.name
+    end
+    function Setting:GetValue()
+        return self.getValue()
+    end
+    --- What the window does when the player changes the control.
+    function Setting:SetValue(value)
+        assert(type(value) == self.variableType, self.variable .. " takes a " .. self.variableType)
+        self.setValue(value)
+    end
+    --- The window's Defaults button.
+    function Setting:SetValueToDefault()
+        self.setValue(self.defaultValue)
+    end
+
+    local SliderOptions = {}
+    SliderOptions.__index = SliderOptions
+    function SliderOptions:SetLabelFormatter(labelType)
+        assert(labelType ~= nil, "SetLabelFormatter needs a label type")
+        self.formatters = self.formatters or {}
+        self.formatters[labelType] = true
+    end
+
+    local function controlRow(template, setting, options, tooltip)
+        assert(madeHere[setting], "a row needs a setting made by Settings.RegisterProxySetting")
+        assert(tooltip == nil or type(tooltip) == "string", "a tooltip is text")
+        return made({
+            template = template,
+            setting = setting,
+            name = setting.name,
+            options = options,
+            tooltip = tooltip,
+        })
+    end
+
+    env.Settings = setmetatable({
+        VarType = { Boolean = "boolean", Number = "number", String = "string" },
+        RegisterVerticalLayoutCategory = function(name)
+            assert(type(name) == "string", "a category needs a name")
+            local page = made({ name = name, rows = {}, inAddOnList = false })
+            game.pages[#game.pages + 1] = page
+            return page, made({})
+        end,
+        RegisterProxySetting = function(page, variable, variableType, name, defaultValue, getValue, setValue)
+            assert(madeHere[page], "a setting needs its category")
+            assert(type(variable) == "string" and type(name) == "string", "variable and name are text")
+            assert(game.variables[variable] == nil, "the variable " .. variable .. " is registered twice")
+            assert(type(defaultValue) == variableType, variable .. ": the default is not a " .. tostring(variableType))
+            assert(type(getValue) == "function" and type(setValue) == "function", variable .. ": no get or set")
+            local setting = made(setmetatable({
+                variable = variable,
+                variableType = variableType,
+                name = name,
+                defaultValue = defaultValue,
+                getValue = getValue,
+                setValue = setValue,
+            }, Setting))
+            game.variables[variable] = setting
+            return setting
+        end,
+        CreateCheckboxInitializer = function(setting, options, tooltip)
+            assert(setting:GetVariableType() == "boolean", "a checkbox needs a yes-or-no setting")
+            return controlRow("SettingsCheckboxControlTemplate", setting, options, tooltip)
+        end,
+        CreateSliderOptions = function(minValue, maxValue, rate)
+            return made(setmetatable({ minValue = minValue, maxValue = maxValue, rate = rate }, SliderOptions))
+        end,
+        CreateSliderInitializer = function(setting, options, tooltip)
+            assert(setting:GetVariableType() == "number" and madeHere[options], "a slider needs a number and options")
+            return controlRow("SettingsSliderControlTemplate", setting, options, tooltip)
+        end,
+        RegisterInitializer = function(page, row)
+            assert(madeHere[page] and madeHere[row], "RegisterInitializer needs a category and a row")
+            page.rows[#page.rows + 1] = row
+        end,
+        RegisterAddOnCategory = function(page)
+            assert(madeHere[page], "RegisterAddOnCategory needs a category")
+            page.inAddOnList = true
+        end,
+    }, {
+        __index = function(_, key)
+            error("the stand-in's Settings has no " .. tostring(key) .. ": an addon must not use it", 2)
+        end,
+    })
+    env.CreateSettingsListSectionHeaderInitializer = function(name)
+        assert(type(name) == "string", "a section header needs a name")
+        return made({ template = "SettingsListSectionHeaderTemplate", name = name })
+    end
+    env.MinimalSliderWithSteppersMixin = { Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 } }
+    -- The game's own words for the slots, in the player's language.
+    for global, word in pairs({
+        INVTYPE_HEAD = "Head",
+        INVTYPE_NECK = "Neck",
+        INVTYPE_SHOULDER = "Shoulder",
+        INVTYPE_CLOAK = "Back",
+        INVTYPE_CHEST = "Chest",
+        INVTYPE_WRIST = "Wrist",
+        INVTYPE_HAND = "Hands",
+        INVTYPE_LEGS = "Legs",
+        INVTYPE_FEET = "Feet",
+        INVTYPE_WEAPONMAINHAND = "Main Hand",
+        INVTYPE_WEAPONOFFHAND = "Off Hand",
+        INVTYPE_RANGED = "Ranged",
+    }) do
+        env[global] = word
+    end
+
+    --- Gives the client CreateSecureDelegate, which not every client has: the returned caller
+    --- runs Blizzard's function in secure code. Call before game.load(). With `mute` the caller
+    --- hands nothing back, as a client might whose delegate works another way than documented.
+    function game.withSecureDelegate(mute)
+        env.CreateSecureDelegate = function(fn)
+            assert(type(fn) == "function", "CreateSecureDelegate needs a function")
+            return function(...)
+                game.delegatedCalls = game.delegatedCalls + 1
+                if mute then
+                    return nil
+                end
+                return fn(...)
+            end
+        end
+    end
+
+    --- The addon's page in the Settings window, or nil when it registered none.
+    function game.page()
+        return game.pages[1]
+    end
+
+    --- What the page shows, top to bottom: one line per row, "[Header]", "[x] Name", "[ ] Name"
+    --- or "Name: value".
+    function game.pageRows()
+        local lines = {}
+        for index, row in ipairs(game.pages[1].rows) do
+            if not row.setting then
+                lines[index] = "[" .. row.name .. "]"
+            elseif row.setting.variableType == "boolean" then
+                lines[index] = (row.setting:GetValue() and "[x] " or "[ ] ") .. row.name
+            else
+                lines[index] = row.name .. ": " .. tostring(row.setting:GetValue())
+            end
+        end
+        return lines
+    end
+
+    --- The player changes the control named `name` on the addon's page.
+    function game.choose(name, value)
+        for _, row in ipairs(game.pages[1].rows) do
+            if row.setting and row.name == name then
+                row.setting:SetValue(value)
+                return row.setting
+            end
+        end
+        error("the page has no control named " .. name)
+    end
+
     local function idsOf(hyperlink)
         local itemId, enchantId = hyperlink:match("item:(%d+):(%d*)")
         return tonumber(itemId), tonumber(enchantId)

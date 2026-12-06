@@ -227,12 +227,16 @@ local function createBadge(pane)
             holder:SetAllPoints(parent)
             local figure = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             local label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            local fontFile = figure:GetFont()
-            if fontFile then
-                local size = ns.db.settings.fontSize
-                figure:SetFont(fontFile, size + 4, "OUTLINE")
-                label:SetFont(fontFile, size, "OUTLINE")
+            -- The label has the size of the slots' enchant text, the figure stands out from it.
+            pane.sizeAverage = function()
+                local fontFile = figure:GetFont()
+                if fontFile then
+                    local size = ns.db.settings.fontSize
+                    figure:SetFont(fontFile, size + 4, "OUTLINE")
+                    label:SetFont(fontFile, size, "OUTLINE")
+                end
             end
+            pane.sizeAverage()
             figure:SetPoint("BOTTOMRIGHT", button, "TOPLEFT", -BADGE_INSET, 3)
             label:SetPoint("TOPRIGHT", button, "TOPLEFT", -BADGE_INSET, 1)
             label:SetTextColor(LABEL_COLOR[1], LABEL_COLOR[2], LABEL_COLOR[3])
@@ -248,19 +252,31 @@ local function createBadge(pane)
     return false
 end
 
---- Gives the window its place for the average item level. `inStats` asks for the section in
---- the stats list; a window without one, or a client where the list is not as expected, gets
---- the badge.
+--- Notes where the window's average item level goes, and builds that place if the average is
+--- switched on. `inStats` asks for the section in the stats list; a window without one, or a
+--- client where the list is not as expected, gets the badge.
 function Average.create(pane, inStats)
-    if not ns.db.settings.showAverage then
-        -- Decided at start-up: the stats list is not moved for a section that stays empty.
-        return
+    pane.inStats = inStats
+    Average.applySettings(pane)
+end
+
+--- Follows the settings after one of them changed (and at start-up).
+---
+--- While the average is switched off nothing is built: the stats list stays exactly as Blizzard
+--- made it. The place is built the first time the average is wanted. Switched off later, the
+--- section slides away and the list has its room back (see `setAverage` with no text).
+function Average.applySettings(pane)
+    if not pane.host then
+        return -- the window does not exist yet (the inspect window loads on demand)
     end
-    if inStats and createSection(pane) then
-        return
+    if ns.db.settings.showAverage and not pane.setAverage and not pane.noAveragePlace then
+        if not (pane.inStats and createSection(pane)) and not createBadge(pane) then
+            pane.noAveragePlace = true
+            ns.log:warn("average", "%s: no place for the average item level", pane.name)
+        end
     end
-    if not createBadge(pane) then
-        ns.log:warn("average", "%s: no place for the average item level", pane.name)
+    if pane.sizeAverage then
+        pane.sizeAverage()
     end
 end
 

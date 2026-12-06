@@ -17,7 +17,21 @@ at the top of the character pane's stats list, the way retail shows it, and as a
 beside the trinkets on the inspect window.
 
 The window keeps its look, its size and its tabs. Missing enchants are marked at the level cap
-only, where gear is kept long enough to enchant.
+only, where gear is kept long enough to enchant, unless you choose otherwise.
+
+## Settings
+
+From version 0.2.0 the addon has a page in the game's Options window, under AddOns. Every
+change shows at once.
+
+- A switch each for the item level, the enchant text, the average item level and the
+  "No enchant" marker.
+- Item levels coloured by how high they are for the character (the default) or by the item's
+  quality.
+- The text size.
+- Missing enchants marked below the level cap too.
+- Which slots should have an enchant: tick shoulders once you have a use for the mantles,
+  untick a slot you never enchant.
 
 ## Install
 
@@ -31,6 +45,7 @@ into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder
 | Command | What it does |
 |---|---|
 | `/jbcp` | Lists the commands |
+| `/jbcp options` | Says where the settings page is (from 0.2.0) |
 | `/jbcp color quality` | Colours item levels by the item's quality instead |
 | `/jbcp color level` | Colours item levels by how high they are for the character (default) |
 | `/jbcp refresh` | Reads every slot again |

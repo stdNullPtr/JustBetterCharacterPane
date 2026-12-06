@@ -91,6 +91,16 @@ ns.onPaneShown = {}
 
 -- Layout ---------------------------------------------------------------------------------------
 
+--- Gives a slot's two texts the size from the settings. The item level is one size larger.
+local function setFonts(widget)
+    local fontFile = widget.level:GetFont()
+    if fontFile then
+        local size = ns.db.settings.fontSize
+        widget.level:SetFont(fontFile, size + 1, "OUTLINE")
+        widget.enchant:SetFont(fontFile, size, "OUTLINE")
+    end
+end
+
 local function createWidget(pane, button, spec)
     local holder = CreateFrame("Frame", nil, button)
     holder:SetAllPoints(button)
@@ -98,12 +108,6 @@ local function createWidget(pane, button, spec)
     holder:SetFrameLevel(button:GetFrameLevel() + 2)
     local level = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     local enchant = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    local fontFile = level:GetFont()
-    if fontFile then
-        local size = ns.db.settings.fontSize
-        level:SetFont(fontFile, size + 1, "OUTLINE")
-        enchant:SetFont(fontFile, size, "OUTLINE")
-    end
     level:SetPoint("TOPLEFT", button, "TOPLEFT", LEVEL_INSET, -LEVEL_INSET)
 
     local layout = pane.layout
@@ -120,7 +124,7 @@ local function createWidget(pane, button, spec)
     enchant:SetJustifyH(JUSTIFY[spec.side])
     enchant:SetWordWrap(not oneLine)
     enchant:SetMaxLines(oneLine and 1 or 2)
-    return {
+    local widget = {
         name = spec.name,
         side = spec.side,
         after = spec.after,
@@ -133,6 +137,8 @@ local function createWidget(pane, button, spec)
         level = level,
         enchant = enchant,
     }
+    setFonts(widget)
+    return widget
 end
 
 --- Anchors the enchant text: beside the slot and centred on it (two lines centre themselves),
@@ -268,16 +274,17 @@ local function show(pane, widget, force)
     if settings.showItemLevel and info.itemLevel then
         levelText = tostring(info.itemLevel)
     end
+    -- The enchant and the marker for a missing one share a place and have a switch each.
     local enchantText, color = "", ENCHANT_COLOR
-    if settings.showEnchant then
-        if info.enchantId then
+    if info.enchantId then
+        if settings.showEnchant then
             enchantText = info.enchantShort or L.ENCHANTED
-        elseif
-            flagsMissing(unitLevel, settings)
-            and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole, settings.slots)
-        then
-            enchantText, color = L.NO_ENCHANT, MISSING_COLOR
         end
+    elseif
+        flagsMissing(unitLevel, settings)
+        and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole, settings.slots)
+    then
+        enchantText, color = L.NO_ENCHANT, MISSING_COLOR
     end
 
     widget.level:SetText(levelText)
@@ -339,12 +346,25 @@ function refreshPane(pane, force)
     Average.update(pane)
 end
 
---- Reads every slot of both windows again, for example after a setting changed.
+--- Reads every slot of both windows again.
 function ns.RefreshAll()
     for i = 1, #ns.panes do
         ns.panes[i].retries = 0
         refreshPane(ns.panes[i], true)
     end
+end
+
+--- Makes both windows follow the saved settings, after one of them changed. A window that is
+--- closed catches up when it opens, as every opening reads all slots again.
+function ns.ApplySettings()
+    for i = 1, #ns.panes do
+        local pane = ns.panes[i]
+        for j = 1, #pane.widgets do
+            setFonts(pane.widgets[j])
+        end
+        Average.applySettings(pane)
+    end
+    ns.RefreshAll()
 end
 
 -- Hooks ----------------------------------------------------------------------------------------
@@ -473,6 +493,6 @@ ns.modules[#ns.modules + 1] = function()
         end
         ns.db.settings.levelColor = choice
         ns.log:info("pane", "item level colour set to %s", choice)
-        ns.RefreshAll()
+        ns.ApplySettings()
     end)
 end

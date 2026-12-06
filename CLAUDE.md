@@ -92,9 +92,29 @@ writes and maintains the code and answers for its quality.
    - Lesson: three placements of the average were built before the right one; for anything
      that adds to the window, describe the placement and get a yes before building.
    - Not on CurseForge yet: the owner creates the project (see "Release").
-2. Settings in Blizzard's Settings panel: switches for the texts, the colour choice, font size,
-   which slots expect an enchant, marking below the level cap. The saved settings exist already
-   (`Core.lua`).
+2. **Settings page, built 2026-12-06 as 0.2.0-dev, not yet seen in game** (the owner: "Yes,
+   build it"). A page "JustBetter Character Pane" in the game's Settings window, under AddOns
+   (`Options.lua`): Gear slots (item level, colour by quality, enchant, text size 8 to 14),
+   Average item level, Missing enchants (mark them, below the level cap too), and one switch
+   per slot kind that can hold an enchant (12; waist, finger and trinket have none). Every
+   change shows at once through `ns.ApplySettings()`.
+   - The enchant text and the missing-enchant marker now have a switch each. Before, both hung
+     on `showEnchant`, which had no switch.
+   - A slot switch is saved only while it differs from `Rules.defaults`, so untouched slots
+     follow the addon when a later phase changes what is expected.
+   - With the average off at start-up nothing is built in the stats box; the section is built
+     the first time the switch goes on. Known gap: built while the stats list is scrolled away
+     from its top, the section is in view until the next scroll puts it right (our code may
+     not ask the list where it is, rule 10).
+   - To check in game: the page is there and its controls work; the log line
+     `options|settings page registered, rows made ...` says whether the client has
+     `CreateSecureDelegate`; no "action blocked" message after using the page and then the
+     game's own settings search; the slider shows its number.
+   - Still owed after the owner's yes: **pictures in the README** (owner, 2026-12-06: "let's
+     put some images in the end, don't forget. In the README"): ask for fresh screenshots of
+     the character pane, the inspect window and the settings page, crop out other players'
+     names, keep them in `docs/images/`.
+   - At the 0.2.0 release the CurseForge text changes too: see the end of `docs/curseforge.md`.
 3. Packager and languages: wire the BigWigs packager once the CurseForge project id exists, word
    lists for other languages, screenshots for the listing.
 
@@ -115,7 +135,8 @@ writes and maintains the code and answers for its quality.
 6. **Every string the player sees comes from `Locales/enUS.lua`.** A test fails for an undefined
    or unused key.
 7. **Logic the game is not needed for is pure and tested** (`ItemLink`, `EnchantText`, `Rules`,
-   `Log`). Game calls live in `Gear`, `Pane`, `Debug`, and `tests/smoke_spec.lua` runs all of it
+   `Log`). Game calls live in `Gear`, `Pane`, `Average`, `Options`, `Debug`, and
+   `tests/smoke_spec.lua` runs all of it
    against a stand-in client (`tests/fake_game.lua`). Add what a new feature calls to the
    stand-in; it is strict, so a missing method fails the test.
 8. **Log state changes, not events.** Nothing per frame, nothing per raw event. A development
@@ -137,6 +158,11 @@ writes and maintains the code and answers for its quality.
     dispatch the list's `OnSizeChanged` on the spot, which would lay the list out, and fill
     its rows, inside our tainted call. What our code needs to know about the list's scrolling
     it is told through the list's `OnScroll` callback.
+    **The settings page gets its rows only through `Settings.RegisterInitializer`**, never
+    through `Settings.CreateCheckbox`, `CreateSlider` or `CreateDropdown`: those add the row
+    to the page from our own code, and the game's settings search then reads a page an addon
+    wrote (see "Client facts"). The stand-in client has none of the three, so a test fails
+    for them.
 11. Follow Blizzard's addon policy: free of charge, readable code, no in-game ads.
 
 ### Code style
@@ -162,7 +188,8 @@ All from the repo root (`powershell -NoProfile -ExecutionPolicy Bypass -File ...
 | `luajit tools/saved.lua debug` | Read the slot dumps: slot positions, item strings, tooltip lines, text shown. |
 
 In game: `/jbcp` (help), `/jbcp color level` or `quality`, `/jbcp log [n]`, `/jbcp refresh`,
-`/jbcp dump`.
+`/jbcp dump`, `/jbcp options` (says where the settings page is; it does not open it, rule 10).
+`luajit tools/saved.lua settings` prints the saved settings.
 
 ## Layout
 
@@ -179,6 +206,10 @@ In game: `/jbcp` (help), `/jbcp color level` or `quality`, `/jbcp log [n]`, `/jb
     stats list, made to behave like the list's first section (the wheel slides it out before
     the list scrolls and back in beyond the list's top; it hides while the list is scrolled
     and returns at the top). Inspect window (no stats list): a badge beside the trinkets.
+  - `Options.lua`: the page in the game's Settings window. Each control is a proxy setting
+    whose get and set read and write `db.settings`; a set that changes something logs it and
+    calls `ns.ApplySettings()` (`Pane.lua`: text sizes, the average's place, then every slot
+    read again).
   - `Debug.lua`: the dump. `Locales/enUS.lua`: all text and the word list for shortening.
 - `tests/`: `*_spec.lua`, run by `tests/run.lua`. `fake_game.lua` is the stand-in client.
 - `.luacheck-wow.lua`: generated list of every global Forever defines. A call to a function that
@@ -264,6 +295,24 @@ branch `forever`, read 2026-12-04), [game] seen in game, [sim] the wowsims Forev
   safe way for an addon to follow a scroll box.
 - [game, 2026-12-05] Moving the stats list's top anchor at start-up left the list working:
   health and mana rows drew correctly with the section above them.
+- [ui, 2026-12-06] The Settings window (`Blizzard_Settings_Shared`): addons reach it through a
+  taint barrier, `SettingsInbound` (an attribute delegate). These cross it:
+  `Settings.RegisterVerticalLayoutCategory(name)`, `Settings.RegisterProxySetting(category,
+  variable, variableType, name, default, get, set)` (the default's type must be the variable
+  type; get and set run under `securecallfunction`), `Settings.CreateCheckboxInitializer(setting,
+  options, tooltip)` (asserts a boolean), `Settings.CreateSliderInitializer(setting, options,
+  tooltip)` (asserts a number and options), `CreateSettingsListSectionHeaderInitializer(name)`,
+  `Settings.RegisterInitializer(category, initializer)`, `Settings.RegisterAddOnCategory(category)`.
+  These do not: `Settings.CreateCheckbox`, `CreateSlider`, `CreateDropdown` call
+  `SettingsPanel:GetLayout(category):AddInitializer(...)` in the caller's own context.
+  `Settings.CreateSliderOptions(min, max, rate)` and `options:SetLabelFormatter(
+  MinimalSliderWithSteppersMixin.Label.Right)` give a slider that shows its value.
+  `Settings.OpenToCategory` opens the window from the caller's context: not used.
+- [other addon's code, 2026-12-06, not checked by us] ShortestPathForever's settings code says
+  rows added with the three helpers above tainted the game's settings search and got a
+  protected button blocked, and it makes its rows through `CreateSecureDelegate(fn)` where
+  that exists. `CreateSecureDelegate(luaFunction)` returning a caller is in the pinned API
+  annotations; whether the live client has it is logged by `Options.lua` at start-up.
 - Why not GearScore: its formula (read in TacoTip's source, 2026-12-05) is item level adjusted
   by quality times a slot weight, summed, with colour brackets retuned per game version (1000
   per bracket in Wrath, 200 in Classic). Using its tables would be copying, and our own weights

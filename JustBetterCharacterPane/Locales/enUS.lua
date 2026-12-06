@@ -10,6 +10,8 @@ local L = setmetatable({}, {
 ns.L = L
 
 L.CHAT_PREFIX = "|cff4fc3f7JustBetter|r Character Pane: "
+-- The name of the page in the game's Settings window.
+L.ADDON_NAME = "JustBetter Character Pane"
 
 -- Shown next to a slot.
 L.NO_ENCHANT = "No enchant"
@@ -31,6 +33,46 @@ L.LOG_EMPTY = "the log is empty."
 L.REFRESHED = "read every slot again."
 L.DUMP_SAVED = "saved %d slots of the %s. /reload writes it to disk."
 L.DUMP_NOTHING = "nothing to save: open the character pane or inspect someone first."
+L.HELP_OPTIONS = "/jbcp options - say where the settings are"
+L.OPTIONS_WHERE = "the settings are in the game's Options window, under AddOns: JustBetter Character Pane."
+
+-- The settings page. Every change shows at once.
+L.OPT_HEADER_SLOTS = "Gear slots"
+L.OPT_ITEM_LEVEL = "Item level"
+L.OPT_ITEM_LEVEL_TIP = "Shows each item's level inside its slot, on the character pane and the inspect window."
+L.OPT_COLOR_QUALITY = "Colour item levels by quality"
+L.OPT_COLOR_QUALITY_TIP = "Off: an item level is coloured by how high it is for the character's level, from grey "
+    .. "through white, green and blue to purple.\n\nOn: it has the colour of the item's quality."
+L.OPT_ENCHANT = "Enchant"
+L.OPT_ENCHANT_TIP = "Shows each item's enchant in short text beside its slot."
+L.OPT_TEXT_SIZE = "Text size"
+L.OPT_TEXT_SIZE_TIP = "The size of the enchant text. The item level is one size larger."
+L.OPT_HEADER_AVERAGE = "Average item level"
+L.OPT_AVERAGE = "Average item level"
+L.OPT_AVERAGE_TIP = "Shows the average item level of the worn gear: as an Item Level section at the top of the "
+    .. "character pane's stats, and beside the trinkets on the inspect window."
+L.OPT_HEADER_MISSING = "Missing enchants"
+L.OPT_MISSING = "Mark missing enchants"
+L.OPT_MISSING_TIP = 'Shows a red "No enchant" beside an item that could be enchanted and is not.'
+L.OPT_BELOW_CAP = "Below the level cap too"
+L.OPT_BELOW_CAP_TIP = "Off: missing enchants are marked only on a character at the level cap, since gear is "
+    .. "replaced quickly before that.\n\nOn: they are marked at every level."
+L.OPT_HEADER_EXPECTED = "Slots that should have an enchant"
+L.OPT_EXPECTED_TIP = "Ticked: an item in this slot with no enchant is marked.\n\nA ranged weapon is marked only "
+    .. "when it can take a scope, and a fishing pole never is."
+-- Slot names, used only where the game does not give its own.
+L.SLOT_HEAD = "Head"
+L.SLOT_NECK = "Neck"
+L.SLOT_SHOULDER = "Shoulder"
+L.SLOT_BACK = "Back"
+L.SLOT_CHEST = "Chest"
+L.SLOT_WRIST = "Wrist"
+L.SLOT_HANDS = "Hands"
+L.SLOT_LEGS = "Legs"
+L.SLOT_FEET = "Feet"
+L.SLOT_MAINHAND = "Main Hand"
+L.SLOT_OFFHAND = "Off Hand"
+L.SLOT_RANGED = "Ranged"
 
 -- How English enchant text is shortened: { phrase, replacement }, matched as whole words without
 -- regard to case. Order matters: a phrase must come before any shorter phrase it contains.

@@ -2,7 +2,13 @@
 
 ## Unreleased
 
-Nothing yet.
+- A settings page in the game's Options window, under AddOns. It has a switch for each thing
+  the addon shows (item level, enchant, average item level, the "No enchant" marker), the
+  choice between colouring item levels by level or by quality, the text size, whether missing
+  enchants are also marked below the level cap, and which slots should have an enchant. Every
+  change shows at once.
+- The "No enchant" marker and the enchant text can be switched off separately.
+- `/jbcp options` says where the settings are.
 
 ## 0.1.1 (2026-12-06)
 
