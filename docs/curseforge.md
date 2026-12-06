@@ -19,12 +19,12 @@ Change it here first, then paste it into CurseForge.
 **JustBetter Character Pane** adds to Blizzard's character pane and inspect window what they
 do not show, and changes nothing else about them. Same window, same size, same tabs.
 
-Next to each gear slot you get:
+At each gear slot you get:
 
-- **Item level**, coloured by how good the item is for the character's level: grey for gear
-  long outgrown, through white, green and blue, up to purple for the best. One look shows the
-  slot to upgrade next.
-- **Enchant**, in short text: "Crusader", "+7 Sta", "+4 SP, +24 Armor".
+- **Item level**, in the corner of the slot's box, coloured by how good the item is for the
+  character's level: grey for gear long outgrown, through white, green and blue, up to purple
+  for the best. One look shows the slot to upgrade next.
+- **Enchant**, beside the slot, in short text: "Crusader", "+7 Sta", "+4 SP, +24 Armor".
 - **No enchant**, in red, where an item could be enchanted and is not. It knows what is new in
   Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
 

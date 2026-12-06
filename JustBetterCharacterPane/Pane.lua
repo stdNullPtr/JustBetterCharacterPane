@@ -1,14 +1,15 @@
--- Draws item level and enchant next to the gear slots of the character pane and the inspect
--- window. Blizzard's frames are left as they are: each slot only gets two text lines of ours.
+-- Draws item level and enchant at the gear slots of the character pane and the inspect window.
+-- Blizzard's frames are left as they are: each slot only gets two pieces of text of ours, the
+-- item level inside the slot's box and the enchant beside it.
 local _, ns = ...
 
 local L, Gear, Rules, LevelColor, Average = ns.L, ns.Gear, ns.Rules, ns.LevelColor, ns.Average
 
--- Where the text sits relative to its slot. Both windows have the same arrangement: a column of
--- slots on each side of the model with room towards the middle, and the weapons in a row below.
--- The middle weapon has neighbours on both sides, so its text goes above. `after` names a slot
--- that, when shown, sits where the text would go (the ammo slot next to the ranged weapon).
--- `weapon` marks the two outer slots of the weapon row.
+-- Where the enchant text sits relative to its slot. Both windows have the same arrangement: a
+-- column of slots on each side of the model with room towards the middle, and the weapons in a
+-- row below. The middle weapon has neighbours on both sides, so its text goes above. `after`
+-- names a slot that, when shown, sits where the text would go (the ammo slot next to the ranged
+-- weapon). `weapon` marks the two outer slots of the weapon row.
 local SLOTS = {
     { name = "Head", side = "RIGHT" },
     { name = "Neck", side = "RIGHT" },
@@ -43,20 +44,21 @@ local JUSTIFY = { RIGHT = "LEFT", LEFT = "RIGHT", TOP = "CENTER" }
 -- button is there and level with the text, the text is narrowed to end short of it.
 local CHARACTER_LAYOUT = { column = 125, top = 150, weapon = 125, obstacle = "PawnUI_InventoryPawnButton" }
 -- Inspect window: the columns are 246 apart. Its weapon row sits between the wrist and trinket
--- slots, 63 from each and half a slot lower. Text centred on an outer weapon would run into the
--- wrist's or trinket's own text, so there it hangs from the slot's bottom edge, on one line.
+-- slots, 63 from each, so an outer weapon's text has room for one line only.
 local INSPECT_LAYOUT =
-    { column = 105, top = 120, weapon = 92, weaponAtBottom = true, obstacle = "PawnUI_InspectPawnButton" }
+    { column = 105, top = 120, weapon = 92, weaponOneLine = true, obstacle = "PawnUI_InspectPawnButton" }
 
 -- Space left between an outer weapon's text and another addon's button, and the least width the
 -- text keeps however little room there is.
 local OBSTACLE_GAP, MIN_TEXT_WIDTH = 3, 30
 
--- Distance from the slot's edge: clear of the border art around the icon.
-local GAP = 8
--- Half the height of a line of enchant text: a second line lifts the text block by this much,
--- which keeps it centred on the slot.
-local HALF_LINE = 5
+-- Distance of the enchant text from the slot's edge: clear of the border art around the icon.
+-- Above the middle weapon the art is thinner.
+local GAP, GAP_ABOVE = 8, 5
+-- The item level sits in the top left corner of the slot's box, this far in. That is where bag
+-- addons draw it on bag items (Bagnon's does), so bags and character pane read alike, and the
+-- slot's own marks stay clear: a stack or charge count is bottom right, a cooldown in the middle.
+local LEVEL_INSET = 2
 local ENCHANT_COLOR = { 0.35, 1, 0.35 }
 local MISSING_COLOR = { 1, 0.2, 0.2 }
 -- An item's data can arrive after its link. Look again this often, this many times.
@@ -92,6 +94,8 @@ ns.onPaneShown = {}
 local function createWidget(pane, button, spec)
     local holder = CreateFrame("Frame", nil, button)
     holder:SetAllPoints(button)
+    -- Above the slot's cooldown sweep, which is a child frame of the button like ours.
+    holder:SetFrameLevel(button:GetFrameLevel() + 2)
     local level = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     local enchant = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     local fontFile = level:GetFont()
@@ -100,6 +104,8 @@ local function createWidget(pane, button, spec)
         level:SetFont(fontFile, size + 1, "OUTLINE")
         enchant:SetFont(fontFile, size, "OUTLINE")
     end
+    level:SetPoint("TOPLEFT", button, "TOPLEFT", LEVEL_INSET, -LEVEL_INSET)
+
     local layout = pane.layout
     local width = layout.column
     if spec.side == "TOP" then
@@ -107,19 +113,18 @@ local function createWidget(pane, button, spec)
     elseif spec.weapon then
         width = layout.weapon
     end
-    local atBottom = spec.weapon == true and layout.weaponAtBottom == true
+    local oneLine = spec.weapon == true and layout.weaponOneLine == true
     -- A long enchant wraps onto a second line (where there is room for one); what still does not
     -- fit is cut off with an ellipsis instead of running into the other column.
     enchant:SetWidth(width)
     enchant:SetJustifyH(JUSTIFY[spec.side])
-    enchant:SetWordWrap(not atBottom)
-    enchant:SetMaxLines(atBottom and 1 or 2)
+    enchant:SetWordWrap(not oneLine)
+    enchant:SetMaxLines(oneLine and 1 or 2)
     return {
         name = spec.name,
         side = spec.side,
         after = spec.after,
         weapon = spec.weapon == true,
-        atBottom = atBottom,
         width = width, -- of the enchant text now
         fullWidth = width, -- of the enchant text with nothing in its way
         button = button,
@@ -130,9 +135,9 @@ local function createWidget(pane, button, spec)
     }
 end
 
---- Anchors the lines that have text. Beside a slot, level and enchant share the slot's height
---- and a single line is centred on it. `wraps` says the enchant takes two lines.
-local function place(pane, widget, hasLevel, hasEnchant, wraps)
+--- Anchors the enchant text: beside the slot and centred on it (two lines centre themselves),
+--- or above the middle weapon.
+local function place(pane, widget)
     local anchor = widget.button
     if widget.after then
         local other = ns.Global(pane.prefix .. widget.after .. "Slot")
@@ -140,46 +145,20 @@ local function place(pane, widget, hasLevel, hasEnchant, wraps)
             anchor = other
         end
     end
-    local mode = (hasLevel and 1 or 0) + (hasEnchant and 2 or 0) + (wraps and 4 or 0)
-    if widget.mode == mode and widget.anchor == anchor then
+    if widget.anchor == anchor then
         return
     end
-    widget.mode, widget.anchor = mode, anchor
+    widget.anchor = anchor
 
-    local level, enchant, side = widget.level, widget.enchant, widget.side
-    level:ClearAllPoints()
+    local enchant, side = widget.enchant, widget.side
     enchant:ClearAllPoints()
-    local both = hasLevel and hasEnchant
     if side == "TOP" then
-        -- Stacked upwards from the slot: the level, then the enchant, which grows away from it.
-        level:SetPoint("BOTTOM", anchor, "TOP", 0, 5)
-        if both then
-            enchant:SetPoint("BOTTOM", level, "TOP", 0, 1)
-        else
-            enchant:SetPoint("BOTTOM", anchor, "TOP", 0, 5)
-        end
-        return
-    end
-    -- The text hangs off the side of the slot that faces away from its neighbours.
-    local slotPoint, textPoint, x = "RIGHT", "LEFT", GAP
-    if side == "LEFT" then
-        slotPoint, textPoint, x = "LEFT", "RIGHT", -GAP
-    end
-    if widget.atBottom then
-        -- Stacked upwards from the slot's bottom edge: the enchant lowest, the level above it.
-        enchant:SetPoint("BOTTOM" .. textPoint, anchor, "BOTTOM" .. slotPoint, x, 0)
-        if hasEnchant then
-            level:SetPoint("BOTTOM" .. textPoint, enchant, "TOP" .. textPoint, 0, 1)
-        else
-            level:SetPoint("BOTTOM" .. textPoint, anchor, "BOTTOM" .. slotPoint, x, 0)
-        end
-    elseif both then
-        local lift = wraps and HALF_LINE or 0
-        level:SetPoint("BOTTOM" .. textPoint, anchor, slotPoint, x, 1 + lift)
-        enchant:SetPoint("TOP" .. textPoint, anchor, slotPoint, x, lift - 1)
+        -- Grows upwards, away from the slot.
+        enchant:SetPoint("BOTTOM", anchor, "TOP", 0, GAP_ABOVE)
+    elseif side == "LEFT" then
+        enchant:SetPoint("RIGHT", anchor, "LEFT", -GAP, 0)
     else
-        level:SetPoint(textPoint, anchor, slotPoint, x, 0)
-        enchant:SetPoint(textPoint, anchor, slotPoint, x, 0)
+        enchant:SetPoint("LEFT", anchor, "RIGHT", GAP, 0)
     end
 end
 
@@ -313,18 +292,15 @@ local function show(pane, widget, force)
     widget.level:SetTextColor(red, green, blue)
     widget.enchant:SetText(enchantText)
     widget.enchant:SetTextColor(color[1], color[2], color[3])
-    -- The text's width on one line tells whether it wraps, without waiting for the game to lay it out.
-    local hasLevel, hasEnchant = levelText ~= "", enchantText ~= ""
-    local wraps = hasEnchant and not widget.atBottom and widget.enchant:GetUnboundedStringWidth() > widget.width
-    place(pane, widget, hasLevel, hasEnchant, wraps)
-    if widget.weapon and hasEnchant then
-        -- Now that the text has its place: is another addon's button in its way?
-        local width = roomFor(pane, widget)
-        if width ~= widget.width then
-            widget.width = width
-            widget.enchant:SetWidth(width)
-            wraps = not widget.atBottom and widget.enchant:GetUnboundedStringWidth() > width
-            place(pane, widget, hasLevel, hasEnchant, wraps)
+    if enchantText ~= "" then
+        place(pane, widget)
+        if widget.weapon then
+            -- Now that the text has its place: is another addon's button in its way?
+            local width = roomFor(pane, widget)
+            if width ~= widget.width then
+                widget.width = width
+                widget.enchant:SetWidth(width)
+            end
         end
     end
 

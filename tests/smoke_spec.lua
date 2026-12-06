@@ -401,23 +401,42 @@ t.test("the inspect window is set up when Blizzard loads it and filled on INSPEC
     noErrors(game)
 end)
 
-t.test("an enchant too long for one line wraps, and the text block stays centred on the slot", function()
+t.test("the item level sits inside the slot's box and the enchant beside it", function()
     local game = dressedGame()
-    -- The stand-in's characters are 6 wide and the character pane's column is 125.
-    game.enchants[7001] = { text = "Enchanted: Greater Protection of the Ancients", marked = true }
-    game.wear("player", HEAD, 200, 7001)
     game.load()
     game.window("Character"):Show()
 
-    local short, long = game.shown("CharacterNeckSlot"), game.shown("CharacterHeadSlot")
-    t.equal(short.levelPoint[5], 1, "level above the slot's middle")
-    t.equal(short.enchantPoint[5], -1, "enchant below the slot's middle")
-    t.equal(long.levelPoint[5], 6, "level lifted by half a line")
-    t.equal(long.enchantPoint[5], 4, "enchant lifted by half a line")
+    -- A slot of the left column: level in the box's top left corner, enchant to the right.
+    local head = game.shown("CharacterHeadSlot")
+    t.equal(head.levelPoint[1], "TOPLEFT", "the level's corner")
+    t.equal(head.levelPoint[2], game.env.CharacterHeadSlot, "of the slot itself")
+    t.equal(head.levelPoint[3], "TOPLEFT", "the slot's corner")
+    t.equal(head.levelPoint[4], 2, "a little in")
+    t.equal(head.levelPoint[5], -2, "a little down")
+    t.equal(head.enchantPoint[1], "LEFT", "the enchant starts")
+    t.equal(head.enchantPoint[3], "RIGHT", "at the slot's right edge")
+    t.equal(head.enchantPoint[4], 8, "clear of the border")
+    t.equal(head.enchantPoint[5], 0, "centred on the slot")
+
+    -- A slot of the right column runs the other way; the level is in the same corner.
+    game.enchants[927] = { text = "Enchanted: +7 Strength", marked = true }
+    game.wear("player", 10, 205, 927)
+    game.env.PaperDollItemSlotButton_Update(game.env.CharacterHandsSlot)
+    local hands = game.shown("CharacterHandsSlot")
+    t.equal(hands.levelPoint[1], "TOPLEFT", "the level's corner, right column")
+    t.equal(hands.enchantPoint[1], "RIGHT", "the enchant ends")
+    t.equal(hands.enchantPoint[3], "LEFT", "at the slot's left edge")
+    t.equal(hands.enchantPoint[4], -8, "clear of the border")
+
+    -- The middle weapon has neighbours on both sides: its enchant goes above.
+    local offHand = game.shown("CharacterSecondaryHandSlot")
+    t.equal(offHand.levelPoint[1], "TOPLEFT", "the level's corner, weapon")
+    t.equal(offHand.enchantPoint[1], "BOTTOM", "the enchant's bottom")
+    t.equal(offHand.enchantPoint[3], "TOP", "on the slot's top")
     noErrors(game)
 end)
 
-t.test("the inspect window hangs the outer weapons' text from the slot's bottom edge", function()
+t.test("the inspect window's outer weapons have their enchant beside them too", function()
     local game = dressedGame()
     game.load()
     local host = game.window("Inspect")
@@ -430,16 +449,14 @@ t.test("the inspect window hangs the outer weapons' text from the slot's bottom 
     host:Show()
 
     local mainHand = game.shown("InspectMainHandSlot")
-    t.equal(mainHand.enchantPoint[1], "BOTTOMRIGHT", "enchant: text corner")
-    t.equal(mainHand.enchantPoint[3], "BOTTOMLEFT", "enchant: slot corner")
-    t.equal(mainHand.levelPoint[2] ~= game.env.InspectMainHandSlot, true, "level sits on the enchant line")
+    t.equal(mainHand.level, "47", "level")
+    t.equal(mainHand.levelPoint[1], "TOPLEFT", "in the box")
+    t.equal(mainHand.enchant, "Crusader", "enchant")
+    t.equal(mainHand.enchantPoint[1], "RIGHT", "to the left of the slot")
+    t.equal(mainHand.enchantPoint[3], "LEFT", "from its left edge")
     local ranged = game.shown("InspectRangedSlot")
-    t.equal(ranged.levelPoint[1], "BOTTOMLEFT", "level alone: text corner")
-    t.equal(ranged.levelPoint[3], "BOTTOMRIGHT", "level alone: slot corner")
-
-    -- The character pane has the room to centre the same text on the slot.
-    game.window("Character"):Show()
-    t.equal(game.shown("CharacterMainHandSlot").enchantPoint[1], "TOPRIGHT", "character pane")
+    t.equal(ranged.level, "55", "the libram's level, in its box")
+    t.equal(ranged.enchant, "", "and nothing beside it")
     noErrors(game)
 end)
 

@@ -7,9 +7,11 @@ writes and maintains the code and answers for its quality.
 
 ## Product
 
-- On the stock **character pane** and the **inspect window**, next to each gear slot: the item
-  level, the enchant in short text ("Crusader", "+10 Sta"), and a red "No enchant" where Forever
-  allows an enchant and the item has none.
+- On the stock **character pane** and the **inspect window**, at each gear slot: the item level
+  inside the slot's box (top left corner, where bag addons draw it on bag items), and beside the
+  slot the enchant in short text ("Crusader", "+10 Sta") or a red "No enchant" where Forever
+  allows an enchant and the item has none. The average item level is a section in the stats
+  list (character pane) or a badge by the trinkets (inspect window).
 - **Blizzard's window stays as it is.** No reskin, no moved tabs, no replaced frames. The addon
   adds text, and one thing more that the owner asked for: the "Item Level" section retail has at
   the top of the stats list. That section is built from Blizzard's own template, art and font,
@@ -70,7 +72,19 @@ writes and maintains the code and answers for its quality.
      very character: "uhhh its gone". Removed; the section shows at every level. **Do not
      change what the owner sees beyond what was asked, however sensible it looks: say what you
      noticed and ask.**
-     **The bar and the inspect fixes are not yet seen in game.** When approved it ships as
+   - The pinned scroll bar was seen in game 2026-12-06: "the bar is not weird but it gets
+     bigger as I scroll the new thing out of view", and "I guess its good enough if you cant
+     do it perfectly". **Accepted limit:** the bar's handle grows over the first two notches,
+     because its size is Blizzard's measure of how much of the list is in view, and the list's
+     view grows as the section slides out. A handle that keeps its size needs a scroll bar of
+     our own driving Blizzard's list, i.e. scrolling their list from our code: not safe here
+     (see rule 10). Do not reopen this without a new idea.
+   - In the same message the owner asked for the item level inside the item's box ("I think it
+     will look better"). Done: top left corner of the slot, the corner Bagnon uses in the
+     owner's bags; the enchant alone stays beside the slot, centred on it.
+     **The item level in the box and the inspect fixes (scope text, Pawn's button) are not yet
+     seen in game.** The log does show the game's text for the scope, "Enchanted: Scope (+7
+     Damage)", and no error in any session so far. When approved it ships as
      0.1.1, and that, not 0.1.0, is the version for CurseForge. Lesson: three placements were built before the
      right one; for anything that adds to the window, describe the placement and get a yes
      before building.

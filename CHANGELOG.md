@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The item level now stands inside each slot's box, in its top left corner. The enchant keeps
+  its place beside the slot.
 - The average item level has moved. On the character pane it is now an "Item Level" section at
   the top of the stats list, the way retail shows it, and it scrolls away with the list. On
   the inspect window it is a figure with a small label beside the trinkets. (In 0.1.0 it was

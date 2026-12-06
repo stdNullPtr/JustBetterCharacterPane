@@ -3,11 +3,12 @@
 An addon for **World of Warcraft: Forever**. It adds to Blizzard's own character pane and
 inspect window what they do not show, and changes nothing else about them.
 
-Next to each gear slot:
+At each gear slot:
 
-- the **item level**, coloured by how good the item is for the character's level: grey for gear
-  long outgrown, through white, green and blue, up to purple for the best;
-- the **enchant** in short text: "Crusader", "+7 Sta", "+4 SP, +24 Armor";
+- the **item level**, in the corner of the slot's box, coloured by how good the item is for the
+  character's level: grey for gear long outgrown, through white, green and blue, up to purple
+  for the best;
+- the **enchant** beside the slot, in short text: "Crusader", "+7 Sta", "+4 SP, +24 Armor";
 - a red **No enchant** where Forever allows an enchant and the item has none. This covers what
   is new in Forever: necklace enchants, off-hand enchants, Arcanums on head and legs, armor kits.
 
