@@ -49,31 +49,37 @@ the minimap's edge to move it.
 
 ## Configuration
 
-| Setting | Default | Description |
-|---|---|---|
-| Item level in each slot | On | Shows the item level inside each slot. |
-| Coloured by quality | Off | Colours item levels by item quality instead of by how high they are for the character's level. |
-| Average of the worn gear | On | Shows the average item level. |
-| Enchant beside each slot | On | Shows the enchant text. |
-| Mark missing enchants | On | Shows the red "No enchant" marker. |
-| Below the level cap too | Off | Marks missing enchants at every level, not only at the level cap. |
-| Slots that should have an enchant | All except shoulders | Chooses which slots are checked for a missing enchant. |
-| Text size | 10 | Size of the enchant text, 8 to 14. The item level is one size larger. |
-| Minimap button | On | Shows the minimap button. |
+The settings as the control panel lists them:
+
+<!-- generated:settings:start -->
+| Section | Setting | Default | Description |
+|---|---|---|---|
+| Item level | In each slot | On | Shows each item's level inside its slot, on the character pane and the inspect window. |
+| Item level | Coloured by quality | Off | Off: an item level is coloured by how high it is for the character's level, from grey through white, green and blue to purple. On: it has the colour of the item's quality. |
+| Item level | Average of the worn gear | On | Shows the average item level of the worn gear: as an Item Level section at the top of the character pane's stats, and beside the trinkets on the inspect window. |
+| Enchants | Beside each slot | On | Shows each item's enchant in short text beside its slot. |
+| Enchants | Mark missing enchants | On | Shows a red "No enchant" beside an item that could be enchanted and is not. |
+| Enchants | Below the level cap too | Off | Off: missing enchants are marked only on a character at the level cap, since gear is replaced quickly before that. On: they are marked at every level. |
+| Enchants | Slots that should have an enchant | All except Shoulder | Ticked: an item in this slot with no enchant is marked. A ranged weapon is marked only when it can take a scope, and a fishing pole never is. |
+| General | Text size | 10 (8 to 14) | The size of the enchant text. The item level is one size larger. |
+| General | Minimap button | On | Shows the button on the minimap's edge that opens this window. Without it, /jbcp opens the window, and so does the addon's page in the game's Options. |
+<!-- generated:settings:end -->
 
 **Defaults** in the control panel restores all of the above.
 
 ## Commands
 
+<!-- generated:commands:start -->
 | Command | Description |
 |---|---|
-| `/jbcp` | Opens or closes the control panel. |
-| `/jbcp help` | Lists the commands. |
-| `/jbcp color level` | Colours item levels by how high they are for the character. |
-| `/jbcp color quality` | Colours item levels by item quality. |
-| `/jbcp refresh` | Reads every slot again. |
-| `/jbcp log [n]` | Shows the last `n` log lines (default 10). |
-| `/jbcp dump` | Saves what the game reports for every slot, for a bug report. |
+| `/jbcp` | Open or close the control panel. |
+| `/jbcp help` | List the commands. |
+| `/jbcp log [n]` | Show the last n log lines (default 10). |
+| `/jbcp refresh` | Read every slot again. |
+| `/jbcp color level` | Colour item levels by how high they are for the character (default). |
+| `/jbcp color quality` | Colour item levels by the item's quality. |
+| `/jbcp dump` | Save what the game reports for every slot (for bug reports). |
+<!-- generated:commands:end -->
 
 ## Notes
 

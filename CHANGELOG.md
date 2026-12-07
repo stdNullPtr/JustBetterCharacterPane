@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Nothing yet.
+- `/jbcp help` is part of the in-game list of commands.
 
 ## 0.1.1 (2026-12-08)
 
