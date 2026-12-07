@@ -5,6 +5,7 @@
 ## IconTexture: Interface\Icons\INV_Helmet_08
 ## X-Website: https://github.com/stdNullPtr/JustBetterCharacterPane
 ## X-License: All Rights Reserved
+## X-Curse-Project-ID: 1859796
 ## Version: 0.2.0-dev
 ## SavedVariables: JustBetterCharacterPaneDB
 

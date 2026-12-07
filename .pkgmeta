@@ -1,0 +1,21 @@
+# Packaging for the BigWigs packager (https://github.com/BigWigsMods/packager), run by
+# .github/workflows/release.yml on a version tag.
+
+package-as: JustBetterCharacterPane
+
+# The addon lives in a folder of the repository, not at its root.
+move-folders:
+  JustBetterCharacterPane/JustBetterCharacterPane: JustBetterCharacterPane
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Development files that are not part of the addon. Files that start with a dot are left out
+# by the packager itself.
+ignore:
+  - docs
+  - tests
+  - tools
+  - README.md
+  - stylua.toml
