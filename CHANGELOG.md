@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Nothing yet.
+
 ## 0.1.1 (2026-12-08)
 
 - The addon has an icon in the game's addon list.
