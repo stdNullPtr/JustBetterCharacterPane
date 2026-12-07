@@ -4,7 +4,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools/check.ps1 [-Fix]
 
 param(
-    # Reformat files with StyLua instead of only checking them.
+    # Reformat files with StyLua and regenerate the README's tables instead of only checking them.
     [switch]$Fix
 )
 
@@ -71,6 +71,9 @@ try {
     }
     Invoke-Step 'tests (LuaJIT)' {
         & $luajit tests/run.lua
+    }
+    Invoke-Step 'docs (README matches the addon)' {
+        if ($Fix) { & $luajit tools/readme.lua } else { & $luajit tools/readme.lua --check }
     }
 } finally {
     Pop-Location

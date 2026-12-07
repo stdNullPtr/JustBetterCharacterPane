@@ -140,10 +140,20 @@ function ns.Command(name, help, handler)
     commandOrder[#commandOrder + 1] = name
 end
 
+--- The help text of every command, in the order they were registered. `/jbcp help` prints these,
+--- and the README's table of commands is generated from them (tools/readme.lua).
+function ns.CommandHelp()
+    local help = {}
+    for i = 1, #commandOrder do
+        help[i] = commands[commandOrder[i]].help
+    end
+    return help
+end
+
 local function showHelp()
     ns.Print(L.HELP_HEADER)
-    for i = 1, #commandOrder do
-        print("  " .. commands[commandOrder[i]].help)
+    for _, help in ipairs(ns.CommandHelp()) do
+        print("  " .. help)
     end
 end
 
@@ -186,6 +196,11 @@ local function start()
     local _, build, _, interface = GetBuildInfo()
     ns.log:info("core", "loaded %s on build %s interface %s locale %s", version, build, interface, GetLocale())
 
+    -- `/jbcp` alone does the same as `/jbcp options` (see onSlash).
+    ns.Command("options", L.HELP_OPTIONS, function()
+        ns.ControlPanel.toggle()
+    end)
+    ns.Command("help", L.HELP_HELP, showHelp)
     ns.Command("log", L.HELP_LOG, function(rest)
         local lines = ns.log:tail(tonumber(rest) or 10)
         if #lines == 0 then

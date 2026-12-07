@@ -294,7 +294,4 @@ end
 
 ns.modules[#ns.modules + 1] = function()
     ns.onSettingsApplied[#ns.onSettingsApplied + 1] = ControlPanel.refresh
-    ns.Command("options", L.HELP_OPTIONS, function()
-        ControlPanel.toggle()
-    end)
 end

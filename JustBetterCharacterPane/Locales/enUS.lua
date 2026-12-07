@@ -33,7 +33,8 @@ L.LOG_EMPTY = "the log is empty."
 L.REFRESHED = "read every slot again."
 L.DUMP_SAVED = "saved %d slots of the %s. /reload writes it to disk."
 L.DUMP_NOTHING = "nothing to save: open the character pane or inspect someone first."
-L.HELP_OPTIONS = "/jbcp - open or close the control panel (/jbcp help lists the commands)"
+L.HELP_OPTIONS = "/jbcp - open or close the control panel"
+L.HELP_HELP = "/jbcp help - list the commands"
 L.PANEL_FAILED = "the control panel could not be built on this client. /jbcp log shows why."
 
 -- The control panel. Every change shows at once.
