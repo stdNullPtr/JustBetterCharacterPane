@@ -1,0 +1,22 @@
+## Interface: 16001
+## Title: JustBetter Character Pane
+## Notes: Item level and enchant next to each gear slot on the character pane and the inspect window, with a red marker where an enchant is missing.
+## Author: stdNullPtr
+## Version: 0.1.0
+## SavedVariables: JustBetterCharacterPaneDB
+
+Locales\enUS.lua
+Log.lua
+ItemLink.lua
+EnchantText.lua
+Rules.lua
+LevelColor.lua
+Core.lua
+Gear.lua
+Average.lua
+Pane.lua
+Options.lua
+ControlPanel.lua
+MinimapButton.lua
+SettingsPage.lua
+Debug.lua

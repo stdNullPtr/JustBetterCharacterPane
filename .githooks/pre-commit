@@ -1,0 +1,3 @@
+#!/bin/sh
+# Mandatory checks. Never bypass with --no-verify; fix the code instead.
+exec powershell -NoProfile -ExecutionPolicy Bypass -File tools/check.ps1

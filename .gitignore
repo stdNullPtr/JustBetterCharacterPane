@@ -1,0 +1,12 @@
+# Downloaded tools and vendored sources (tools/setup.ps1 recreates them)
+/tools/bin/
+/tools/vendor/
+
+# Editor and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# Release zips (tools/package.ps1 builds them)
+/dist/

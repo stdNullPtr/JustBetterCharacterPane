@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 (2026-12-07)
+
+Initial release.
+
+- Item level in the corner of each gear slot on the character pane and the inspect window,
+  coloured by how high it is for the character's level or by item quality.
+- Enchant text beside each slot, shortened ("Crusader", "+7 Sta", "+4 SP, +24 Armor").
+- A red "No enchant" marker on items that can be enchanted in Forever and are not.
+- Average item level: an "Item Level" section at the top of the character pane's stats list,
+  and a figure beside the trinkets on the inspect window.
+- Control panel for all settings, opened with the minimap button, `/jbcp`, or the addon's page
+  under Options > AddOns.
+- Minimap button, compatible with addons that collect minimap buttons.
+- Commands: `/jbcp`, `/jbcp help`, `/jbcp color`, `/jbcp refresh`, `/jbcp log`, `/jbcp dump`.
