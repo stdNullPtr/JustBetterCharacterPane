@@ -34,41 +34,27 @@ t.test("the control panel lists every setting under three headers", function()
         table.concat(game.panelRows(), "\n"),
         table.concat({
             "[Item level]",
-            "[x] In each slot",
-            "[ ] Coloured by quality",
-            "[x] Average of the worn gear",
+            "[x] Show item levels",
+            "[ ] Colour by quality",
+            "[x] Average",
             "[Enchants]",
-            "[x] Beside each slot",
+            "[x] Show enchants",
             "[x] Mark missing enchants",
-            "[ ] Below the level cap too",
-            "[x] Head",
-            "[x] Neck",
-            "[ ] Shoulder",
-            "[x] Back",
-            "[x] Chest",
-            "[x] Wrist",
-            "[x] Hands",
-            "[x] Legs",
-            "[x] Feet",
-            "[x] Main Hand",
-            "[x] Off Hand",
-            "[x] Ranged",
+            "[ ] Also below max level",
             "[General]",
             "Text size: 10",
             "[x] Minimap button",
         }, "\n"),
         "the window"
     )
-    -- The slot switches have their own line above them, and the window its Defaults button.
-    game.control("Slots that should have an enchant")
     t.equal(game.control("Defaults").kind, "Button", "the Defaults button")
     noErrors(game)
 end)
 
 t.test("every control of the control panel explains itself in a tooltip", function()
     local game = gameWithPanel()
-    -- One of each kind: switches, a slot's switch, the slider's row, the button.
-    local labels = { "In each slot", "Coloured by quality", "Head", "Text size", "Minimap button", "Defaults" }
+    -- One of each kind: switches, the slider's row, the button.
+    local labels = { "Show item levels", "Colour by quality", "Text size", "Minimap button", "Defaults" }
     for _, label in ipairs(labels) do
         local tooltip = game.hover(game.control(label))
         t.equal(tooltip.shown, true, label .. ": tooltip shown")
@@ -151,36 +137,25 @@ t.test("a client without Blizzard's slider gets the window without the text size
     noErrors(game)
 end)
 
-t.test("the window uses the game's own slot names and ours where the game has none", function()
-    local game = gameWithPanel(function(fresh)
-        fresh.env.INVTYPE_HEAD = "Kopf"
-        fresh.env.INVTYPE_NECK = nil
-    end)
-    local rows = game.panelRows()
-    t.equal(rows[9], "[x] Kopf", "the game's word")
-    t.equal(rows[10], "[x] Neck", "our word")
-    noErrors(game)
-end)
-
 -- The settings ---------------------------------------------------------------------------------
 
 t.test("the switches for item level, enchant and missing enchants show at once", function()
     local game = gameWithPanel()
     t.equal(game.shown("CharacterHeadSlot").level, "62", "item level, before")
 
-    game.choose("In each slot", false)
+    game.choose("Show item levels", false)
     t.equal(game.shown("CharacterHeadSlot").level, "", "item level off")
     t.equal(game.shown("CharacterNeckSlot").enchant, "+6 SP", "the enchant stays")
-    game.choose("In each slot", true)
+    game.choose("Show item levels", true)
     t.equal(game.shown("CharacterHeadSlot").level, "62", "item level on again")
 
     -- The enchant text and the marker for a missing one have a switch each.
-    game.choose("Beside each slot", false)
+    game.choose("Show enchants", false)
     t.equal(game.shown("CharacterNeckSlot").enchant, "", "enchant off")
     t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "the marker stays")
     game.choose("Mark missing enchants", false)
     t.equal(game.shown("CharacterHeadSlot").enchant, "", "marker off")
-    game.choose("Beside each slot", true)
+    game.choose("Show enchants", true)
     t.equal(game.shown("CharacterNeckSlot").enchant, "+6 SP", "enchant on again")
     t.equal(game.shown("CharacterHeadSlot").enchant, "", "and still no marker")
     -- Blizzard's sounds for a check box: off, on, off, off, on (after the window's opening).
@@ -188,28 +163,17 @@ t.test("the switches for item level, enchant and missing enchants show at once",
     noErrors(game)
 end)
 
-t.test("the level cap switch and the slot switches decide where a missing enchant is marked", function()
-    local game, ns = gameWithPanel(function(fresh)
+t.test("the max level switch decides whether a missing enchant is marked below it", function()
+    local game = gameWithPanel(function(fresh)
         fresh.levels.player = 59
     end)
     t.equal(game.shown("CharacterHeadSlot").enchant, "", "level 59")
-    game.choose("Below the level cap too", true)
+    game.choose("Also below max level", true)
     t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "level 59 with the switch on")
-
-    game.choose("Head", false)
-    t.equal(game.shown("CharacterHeadSlot").enchant, "", "head no longer expected")
-    t.equal(ns.db.settings.slots.HEAD, false, "the choice is saved")
-    game.choose("Head", true)
-    t.equal(game.shown("CharacterHeadSlot").enchant, "No enchant", "head expected again")
-    -- Back to the addon's own choice: nothing is kept, so the slot follows the addon from here on.
-    t.equal(ns.db.settings.slots.HEAD, nil, "nothing saved for the addon's own choice")
 
     game.wear("player", 3, 204)
     game.env.PaperDollItemSlotButton_Update(game.env.CharacterShoulderSlot)
     t.equal(game.shown("CharacterShoulderSlot").enchant, "", "shoulders are not expected")
-    game.choose("Shoulder", true)
-    t.equal(game.shown("CharacterShoulderSlot").enchant, "No enchant", "shoulders expected by choice")
-    t.equal(ns.db.settings.slots.SHOULDER, true, "that choice is saved")
     noErrors(game)
 end)
 
@@ -217,7 +181,7 @@ t.test("the colour switch and /jbcp color are one setting, and the open window f
     local game = gameWithPanel()
     -- The head is level 62 on a level 60 character: between blue (0.3) and purple (0.4) by level.
     t.equal(redOf(game, "CharacterHeadSlot"), 0.32, "by level")
-    local switch = game.choose("Coloured by quality", true)
+    local switch = game.choose("Colour by quality", true)
     t.equal(redOf(game, "CharacterHeadSlot"), 0.4, "by quality: an epic")
     slash(game, "color level")
     t.equal(redOf(game, "CharacterHeadSlot"), 0.32, "by level again")
@@ -258,7 +222,7 @@ t.test("the text size slider resizes the slots' text and the inspect window's ba
     -- A slider hands over whatever it is at; only whole sizes are kept.
     game.choose("Text size", 11.6)
     t.equal(ns.db.settings.fontSize, 12, "a whole size")
-    t.equal(game.panelRows()[22], "Text size: 12", "the number beside the slider")
+    t.equal(game.panelRows()[10], "Text size: 12", "the number beside the slider")
     noErrors(game)
 end)
 
@@ -269,10 +233,10 @@ t.test("the average's switch takes the section away and brings it back", functio
     t.equal(game.section().value, "58.5", "the section, before")
     t.equal(game.section().listTop, -77, "the list starts below the section")
 
-    game.choose("Average of the worn gear", false)
+    game.choose("Average", false)
     t.equal(game.section().value, "", "no number")
     t.equal(game.section().listTop, -8, "the list has its room back")
-    game.choose("Average of the worn gear", true)
+    game.choose("Average", true)
     t.equal(game.section().value, "58.5", "the number again")
     t.equal(game.section().listTop, -77, "and the section's room")
     noErrors(game)
@@ -284,8 +248,8 @@ t.test("an average switched off at start-up gets its section when it is switched
         fresh.env.JustBetterCharacterPaneDB = { settings = { showAverage = false } }
     end)
     t.equal(game.section(), nil, "no section at first")
-    t.equal(game.control("Average of the worn gear"):GetChecked(), false, "the switch shows it is off")
-    game.choose("Average of the worn gear", true)
+    t.equal(game.control("Average"):GetChecked(), false, "the switch shows it is off")
+    game.choose("Average", true)
     t.equal(game.section().value, "58.5", "built and filled")
     noErrors(game)
 end)
@@ -313,11 +277,9 @@ end)
 t.test("the Defaults button puts every listed setting back and the controls show it", function()
     local game, ns = gameWithPanel()
     local before = table.concat(game.panelRows(), "\n")
-    game.choose("In each slot", false)
-    game.choose("Coloured by quality", true)
+    game.choose("Show item levels", false)
+    game.choose("Colour by quality", true)
     game.choose("Text size", 14)
-    game.choose("Shoulder", true)
-    game.choose("Head", false)
     game.choose("Minimap button", false)
     ns.db.settings.minimapAngle = 90
     game.click(game.control("Defaults"))
@@ -327,7 +289,6 @@ t.test("the Defaults button puts every listed setting back and the controls show
     t.equal(settings.levelColor, "level", "colour")
     t.equal(settings.fontSize, 10, "text size")
     t.equal(settings.minimapButton, true, "minimap button")
-    t.equal(next(settings.slots), nil, "no slot choice left")
     t.equal(table.concat(game.panelRows(), "\n"), before, "the window shows the defaults")
     t.equal(game.shown("CharacterHeadSlot").level, "62", "and so does the character pane")
     -- Where the button stands is not a listed setting.

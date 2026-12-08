@@ -69,7 +69,9 @@ local GAP, GAP_ABOVE = 8, 5
 -- The item level sits in the top left corner of the slot's box, this far in. That is where bag
 -- addons draw it on bag items (Bagnon's does), so bags and character pane read alike, and the
 -- slot's own marks stay clear: a stack or charge count is bottom right, a cooldown in the middle.
-local LEVEL_INSET = 2
+-- The font leaves more room left of a digit than above it, so the number goes less far in than
+-- down to stand at the same distance from both edges.
+local LEVEL_INSET_X, LEVEL_INSET_Y = 3, 4
 local ENCHANT_COLOR = { 0.35, 1, 0.35 }
 local MISSING_COLOR = { 1, 0.2, 0.2 }
 -- An item's data can arrive after its link. Look again this often, this many times.
@@ -123,7 +125,7 @@ local function createWidget(pane, button, spec)
     holder:SetFrameLevel(button:GetFrameLevel() + 2)
     local level = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     local enchant = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    level:SetPoint("TOPLEFT", button, "TOPLEFT", LEVEL_INSET, -LEVEL_INSET)
+    level:SetPoint("TOPLEFT", button, "TOPLEFT", LEVEL_INSET_X, -LEVEL_INSET_Y)
 
     local layout = pane.layout
     local width = layout.column
@@ -306,7 +308,7 @@ local function show(pane, widget, force)
         end
     elseif
         flagsMissing(unitLevel, settings)
-        and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole, settings.slots)
+        and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole)
     then
         enchantText, color = L.NO_ENCHANT, MISSING_COLOR
     end

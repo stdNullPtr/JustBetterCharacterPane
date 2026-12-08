@@ -31,13 +31,6 @@ t.test("a fishing pole in the main hand expects no enchant", function()
     t.equal(Rules.expectsEnchant("MAINHAND", false, true), false, "fishing pole")
 end)
 
-t.test("the player's own choice replaces the default", function()
-    local Rules = load()
-    t.equal(Rules.expectsEnchant("SHOULDER", false, false, { SHOULDER = true }), true, "switched on")
-    t.equal(Rules.expectsEnchant("NECK", false, false, { NECK = false }), false, "switched off")
-    t.equal(Rules.expectsEnchant("RANGED", false, false, { RANGED = true }), false, "still no scope on a wand")
-end)
-
 t.test("every gear slot id has a kind with a default", function()
     local Rules = load()
     for slotId = 1, 18 do

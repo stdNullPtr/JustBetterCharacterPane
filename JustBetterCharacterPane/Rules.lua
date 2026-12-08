@@ -13,7 +13,7 @@
 --   ranged         scopes, on bows, guns and crossbows only
 --   waist, finger, trinket   nothing
 -- A later phase adds more (shoulder and head enchants from Zul'Gurub and Naxxramas): update
--- `defaults` then. Players can override any entry in the settings.
+-- `defaults` then.
 local _, ns = ...
 
 local Rules = {}
@@ -62,17 +62,12 @@ Rules.defaults = {
 --- @param kind string? A slot kind from `kindOfSlot`
 --- @param takesScope boolean The item is a bow, gun or crossbow
 --- @param isFishingPole boolean
---- @param overrides table? Slot kind -> boolean, the player's own choices
 --- @return boolean
-function Rules.expectsEnchant(kind, takesScope, isFishingPole, overrides)
+function Rules.expectsEnchant(kind, takesScope, isFishingPole)
     if not kind then
         return false
     end
-    local expected = overrides and overrides[kind]
-    if expected == nil then
-        expected = Rules.defaults[kind]
-    end
-    if not expected then
+    if not Rules.defaults[kind] then
         return false
     end
     if kind == "RANGED" then

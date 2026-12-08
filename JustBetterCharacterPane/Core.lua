@@ -22,7 +22,6 @@ local DEFAULT_SETTINGS = {
     levelColor = "level",
     fontSize = 10,
     -- Slot kind -> boolean, replacing an entry of Rules.defaults.
-    slots = {},
     -- The round button on the minimap's edge that opens the control panel, and where on the edge
     -- it sits: degrees, counter-clockwise from the minimap's right. 225 is the lower left, which
     -- Blizzard's own minimap buttons leave free.
@@ -184,9 +183,11 @@ local function start()
     db.settings = db.settings or {}
     for key, value in pairs(DEFAULT_SETTINGS) do
         if db.settings[key] == nil then
-            db.settings[key] = type(value) == "table" and {} or value
+            db.settings[key] = value
         end
     end
+    -- Left by versions that had a switch per slot.
+    db.settings.slots = nil
     ns.db = db
     ns.log = ns.Log.new(db.log, LOG_CAPACITY, GetServerTime)
 
