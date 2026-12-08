@@ -306,7 +306,7 @@ local function show(pane, widget, force)
         end
     elseif
         flagsMissing(unitLevel, settings)
-        and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole, settings.slots)
+        and Rules.expectsEnchant(widget.kind, info.takesScope, info.isFishingPole)
     then
         enchantText, color = L.NO_ENCHANT, MISSING_COLOR
     end

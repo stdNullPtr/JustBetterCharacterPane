@@ -46,22 +46,6 @@ local function defaultOf(control)
     return control.default and "On" or "Off"
 end
 
---- The default of a group of switches, by name: "All except Shoulder", or the names of those on.
-local function defaultOfGroup(controls)
-    local on, off = {}, {}
-    for _, control in ipairs(controls) do
-        table.insert(control.default and on or off, control.label)
-    end
-    if #off == 0 then
-        return "All"
-    elseif #on == 0 then
-        return "None"
-    elseif #off < #on then
-        return "All except " .. table.concat(off, ", ")
-    end
-    return table.concat(on, ", ")
-end
-
 local function settingsTable()
     local lines = {
         "| Section | Setting | Default | Description |",
@@ -82,13 +66,9 @@ local function settingsTable()
                 grouped[#grouped + 1] = control
             end
         end
-        -- The section's switches in the order of the control panel, with its group of small
-        -- switches (one per slot) as a single row after the switch that it belongs to.
+        -- The section's switches in the order of the control panel.
         for _, control in ipairs(grouped) do
             row(control.label, defaultOf(control), control.tip)
-        end
-        if section.grid then
-            row(section.gridTitle, defaultOfGroup(section.grid), section.grid[1].tip)
         end
     end
     return table.concat(lines, "\n")

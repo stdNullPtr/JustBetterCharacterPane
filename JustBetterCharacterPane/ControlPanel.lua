@@ -27,11 +27,11 @@ local WIDTH = 400
 local TITLE_HEIGHT, FOOTER_HEIGHT = 24, 34
 -- The inset's distance from the window's left and right edge, and its content's from the inset.
 local INSET_LEFT, INSET_RIGHT, PADDING = 8, 6, 10
--- Blizzard's stats header bar is 40 high; a check box row, the slider's row, a row of the grid.
-local HEADER_HEIGHT, ROW_HEIGHT, SLIDER_ROW_HEIGHT, GRID_ROW_HEIGHT = 40, 26, 34, 24
-local GRID_TITLE_HEIGHT, SECTION_GAP = 22, 6
-local CHECK_SIZE, GRID_CHECK_SIZE = 26, 22
-local COLUMNS, GRID_COLUMNS = 2, 3
+-- Blizzard's stats header bar is 40 high; a check box row, the slider's row.
+local HEADER_HEIGHT, ROW_HEIGHT, SLIDER_ROW_HEIGHT = 40, 26, 34
+local SECTION_GAP = 6
+local CHECK_SIZE = 26
+local COLUMNS = 2
 local SLIDER_WIDTH = 190
 -- Where the window stands until the player drags it: left edge this far right of the screen's
 -- centre, clear of the character pane on the left.
@@ -194,21 +194,6 @@ local function build()
             y = y - height
         end
 
-        if section.grid then
-            local title = inset:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-            title:SetPoint("TOPLEFT", inset, "TOPLEFT", PADDING + 5, y - 6)
-            title:SetText(section.gridTitle)
-            y = y - GRID_TITLE_HEIGHT
-            for index, control in ipairs(section.grid) do
-                local column = (index - 1) % GRID_COLUMNS
-                local cellWidth = contentWidth / GRID_COLUMNS
-                local check = newCheck(inset, control, GRID_CHECK_SIZE, cellWidth, "GameFontHighlightSmall")
-                check:SetPoint("TOPLEFT", inset, "TOPLEFT", PADDING + 4 + column * cellWidth, y)
-                if column == GRID_COLUMNS - 1 or index == #section.grid then
-                    y = y - GRID_ROW_HEIGHT
-                end
-            end
-        end
         y = y - SECTION_GAP
     end
     panel:SetSize(WIDTH, TITLE_HEIGHT - y + FOOTER_HEIGHT)

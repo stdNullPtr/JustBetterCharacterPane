@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-Nothing yet.
+- Shorter labels in the control panel.
+- Removed the per-slot switches for the missing-enchant marker.
 
 ## 0.1.2 (2026-12-08)
 

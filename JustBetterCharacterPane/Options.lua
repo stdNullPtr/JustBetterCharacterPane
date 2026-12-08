@@ -3,7 +3,7 @@
 -- ControlPanel.lua.
 local _, ns = ...
 
-local L, Rules = ns.L, ns.Rules
+local L = ns.L
 
 local Options = {}
 ns.Options = Options
@@ -11,26 +11,8 @@ ns.Options = Options
 -- Text sizes on offer. The slots are 37 wide, so an item level above 14 no longer fits its corner.
 local FONT_MIN, FONT_MAX = 8, 14
 
--- The slot kinds that can hold an enchant at all in Forever (see Rules.lua), in the order of the
--- character pane, each with the game's own word for it and ours for a client that lacks it.
-local SLOT_KINDS = {
-    { kind = "HEAD", global = "INVTYPE_HEAD", name = L.SLOT_HEAD },
-    { kind = "NECK", global = "INVTYPE_NECK", name = L.SLOT_NECK },
-    { kind = "SHOULDER", global = "INVTYPE_SHOULDER", name = L.SLOT_SHOULDER },
-    { kind = "BACK", global = "INVTYPE_CLOAK", name = L.SLOT_BACK },
-    { kind = "CHEST", global = "INVTYPE_CHEST", name = L.SLOT_CHEST },
-    { kind = "WRIST", global = "INVTYPE_WRIST", name = L.SLOT_WRIST },
-    { kind = "HANDS", global = "INVTYPE_HAND", name = L.SLOT_HANDS },
-    { kind = "LEGS", global = "INVTYPE_LEGS", name = L.SLOT_LEGS },
-    { kind = "FEET", global = "INVTYPE_FEET", name = L.SLOT_FEET },
-    { kind = "MAINHAND", global = "INVTYPE_WEAPONMAINHAND", name = L.SLOT_MAINHAND },
-    { kind = "OFFHAND", global = "INVTYPE_WEAPONOFFHAND", name = L.SLOT_OFFHAND },
-    { kind = "RANGED", global = "INVTYPE_RANGED", name = L.SLOT_RANGED },
-}
-
 --- The control panel's sections, top to bottom, filled at start-up. A section is
---- { title, rows = { { control, ... }, ... }, gridTitle, grid = { control, ... } }: `rows` are its
---- controls as they stand side by side, `grid` its many small switches (one per slot kind).
+--- { title, rows = { { control, ... }, ... } }: `rows` are its controls as they stand side by side.
 --- A control is { id, kind = "check" | "slider", label, tip, default, get, set }; a slider also
 --- has min and max.
 Options.sections = {}
@@ -86,37 +68,6 @@ local function build()
         end,
     }
 
-    local slots = {}
-    for i = 1, #SLOT_KINDS do
-        local slot = SLOT_KINDS[i]
-        local kind = slot.kind
-        local expected = Rules.defaults[kind]
-        slots[i] = {
-            id = "expect" .. kind,
-            kind = "check",
-            label = ns.Global(slot.global) or slot.name,
-            tip = L.OPT_EXPECTED_TIP,
-            default = expected,
-            get = function()
-                local own = settings.slots[kind]
-                if own == nil then
-                    return expected
-                end
-                return own
-            end,
-            set = function(value)
-                -- Only a choice that differs from the addon's own is kept, so that a slot the
-                -- player never touched follows the addon when a later game phase changes what it
-                -- expects.
-                if value == expected then
-                    settings.slots[kind] = nil
-                else
-                    settings.slots[kind] = value
-                end
-            end,
-        }
-    end
-
     Options.sections = {
         {
             title = L.OPT_HEADER_LEVEL,
@@ -134,8 +85,6 @@ local function build()
                     toggle("flagBelowMaxLevel", L.OPT_BELOW_CAP, L.OPT_BELOW_CAP_TIP),
                 },
             },
-            gridTitle = L.OPT_EXPECTED,
-            grid = slots,
         },
         {
             title = L.OPT_HEADER_GENERAL,
@@ -154,9 +103,6 @@ local function each(visit)
             for _, control in ipairs(row) do
                 visit(control)
             end
-        end
-        for _, control in ipairs(section.grid or {}) do
-            visit(control)
         end
     end
 end
