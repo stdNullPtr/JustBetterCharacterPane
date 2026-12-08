@@ -6,7 +6,7 @@
 ## X-Website: https://github.com/stdNullPtr/JustBetterCharacterPane
 ## X-License: All Rights Reserved
 ## X-Curse-Project-ID: 1859796
-## Version: 0.1.3
+## Version: 0.2.0-dev
 ## SavedVariables: JustBetterCharacterPaneDB
 
 Locales\enUS.lua

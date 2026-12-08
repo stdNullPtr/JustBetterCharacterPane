@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Nothing yet.
+
 ## 0.1.3 (2026-12-08)
 
 - Shorter labels in the control panel.
