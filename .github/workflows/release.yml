@@ -35,13 +35,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the packager reads tags and history
+      # -n sets the zip's file name and the label shown on CurseForge. The file is named after
+      # the addon and the tag, and the label is the tag alone.
       - name: Package and upload
         if: github.event_name == 'push'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: -n "{package-name}-{project-version}:{project-version}"
       - name: Package without uploading
         if: github.event_name != 'push'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
-          args: -d
+          args: -d -n "{package-name}-{project-version}:{project-version}"
       - name: List the zip
         run: unzip -l .release/*.zip
