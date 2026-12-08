@@ -2,7 +2,7 @@
 --
 -- Character pane: an "Item Level" section at the top of the stats list, as retail has it.
 -- Forever's client still ships retail's section in a pane it never shows; ours is built from
--- the same template, art and font, so it looks like Blizzard's own.
+-- the same template, art and font.
 --
 -- Inspect window, which has no stats list: a figure with a small label under it, towards the
 -- model's lower right corner.
@@ -265,9 +265,9 @@ end
 
 --- Follows the settings after one of them changed (and at start-up).
 ---
---- While the average is switched off nothing is built: the stats list stays exactly as Blizzard
---- made it. The place is built the first time the average is wanted. Switched off later, the
---- section slides away and the list has its room back (see `setAverage` with no text).
+--- Nothing is built while the average is switched off. The place is built the first time the
+--- average is wanted. Switched off later, the section slides away and the list has its room
+--- back (see `setAverage` with no text).
 function Average.applySettings(pane)
     if not pane.host then
         return -- the window does not exist yet (the inspect window loads on demand)

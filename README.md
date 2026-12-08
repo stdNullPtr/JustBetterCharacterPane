@@ -1,8 +1,7 @@
 # JustBetter Character Pane
 
 An addon for **World of Warcraft: Forever** that shows item levels and enchants on every gear
-slot of the character pane and the inspect window. It adds to the default window and does not
-restyle or replace it.
+slot of the character pane and the inspect window.
 
 ![The character pane with item levels, enchants and the Item Level section](docs/images/character-pane.png)
 
@@ -98,10 +97,6 @@ The settings as the control panel lists them:
 Open an [issue](https://github.com/stdNullPtr/JustBetterCharacterPane/issues). The issue form
 explains how to attach the output of `/jbcp dump`, which shows what the addon read from the
 game.
-
-## About JustBetter
-
-JustBetter addons each take one of Blizzard's windows and make it better without replacing it.
 
 ## License
 

@@ -1,6 +1,6 @@
 -- Draws item level and enchant at the gear slots of the character pane and the inspect window.
--- Blizzard's frames are left as they are: each slot only gets two pieces of text of ours, the
--- item level inside the slot's box and the enchant beside it.
+-- Each slot gets two pieces of text: the item level inside the slot's box and the enchant
+-- beside it.
 local _, ns = ...
 
 local L, Gear, Rules, LevelColor, Average = ns.L, ns.Gear, ns.Rules, ns.LevelColor, ns.Average
