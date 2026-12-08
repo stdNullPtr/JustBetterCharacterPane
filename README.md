@@ -4,7 +4,7 @@ An addon for **World of Warcraft: Forever** that shows item levels and enchants 
 slot of the character pane and the inspect window. It adds to the default window and does not
 restyle or replace it.
 
-![The character pane with item levels, enchants and the Item Level section](docs/images/character-pane.webp)
+![The character pane with item levels, enchants and the Item Level section](docs/images/character-pane.png)
 
 ## Features
 
@@ -24,7 +24,7 @@ restyle or replace it.
 
 | Inspect window | Control panel |
 |---|---|
-| ![The inspect window with item levels, enchants and the average item level](docs/images/inspect-window.webp) | ![The control panel](docs/images/control-panel.webp) |
+| ![The inspect window with item levels, enchants and the average item level](docs/images/inspect-window.png) | ![The control panel](docs/images/control-panel.png) |
 
 ## Installation
 
