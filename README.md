@@ -28,11 +28,16 @@ restyle or replace it.
 
 ## Installation
 
-1. Download the latest zip from the
+Install it from [CurseForge](https://www.curseforge.com/wow/addons/justbetter-character-pane),
+with the CurseForge app or by downloading the file from the page.
+
+To install it by hand:
+
+1. Download the latest zip from CurseForge or from the
    [releases page](https://github.com/stdNullPtr/JustBetterCharacterPane/releases).
 2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder
    `JustBetterCharacterPane` sits there.
-3. Restart the game, or type `/reload` if it is running.
+3. Restart the game.
 
 ## Usage
 
