@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-08)
 
 - Shorter labels in the control panel.
 - Removed the per-slot switches for the missing-enchant marker.
