@@ -69,7 +69,7 @@ local GAP, GAP_ABOVE = 8, 5
 -- The item level sits in the top left corner of the slot's box, this far in. That is where bag
 -- addons draw it on bag items (Bagnon's does), so bags and character pane read alike, and the
 -- slot's own marks stay clear: a stack or charge count is bottom right, a cooldown in the middle.
-local LEVEL_INSET = 2
+local LEVEL_INSET = 4
 local ENCHANT_COLOR = { 0.35, 1, 0.35 }
 local MISSING_COLOR = { 1, 0.2, 0.2 }
 -- An item's data can arrive after its link. Look again this often, this many times.
