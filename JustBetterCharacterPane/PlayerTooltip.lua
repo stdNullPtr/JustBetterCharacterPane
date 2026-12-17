@@ -6,9 +6,9 @@ local _, ns = ...
 local L, Gear, GearScore, LevelColor, Average = ns.L, ns.Gear, ns.GearScore, ns.LevelColor, ns.Average
 
 -- The mouse has to stay on a player this long before the game is asked.
-local REST_SECONDS = 0.3
+local REST_SECONDS = 0.1
 -- Between two requests, whoever makes them: Blizzard's inspect window and other addons count too.
-local REQUEST_GAP = 1
+local REQUEST_GAP = 0.5
 -- A player who was asked for, or who is out of reach, is left alone this long.
 local ASK_AGAIN_SECONDS = 5
 -- Gear older than this is still shown, and asked for again.
@@ -265,6 +265,7 @@ ns.modules[#ns.modules + 1] = function()
     ns.On("INSPECT_READY", function(inspected)
         local guid = Gear.visible(inspected)
         if guid and guid == askedGuid then
+            note(guid, "answered %.0f ms after the request", (GetTime() - askedAt) * 1000)
             ns.Safe(onGearArrived, guid, false)
         end
     end)
