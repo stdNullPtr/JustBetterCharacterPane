@@ -25,6 +25,21 @@ local askedGuid, askedAt
 local lastRequestAt = -REQUEST_GAP
 local loading -- { guid, items }: a player some of whose items the game still has to load
 
+--- In a development build, logs what became of a player, named by the end of the GUID.
+local function note(guid, message, ...)
+    if ns.isDevBuild then
+        ns.log:info("tooltip", "%s: " .. message, guid:sub(-6), ...)
+    end
+end
+
+local function countOf(items)
+    local count = 0
+    for _ in pairs(items or {}) do
+        count = count + 1
+    end
+    return count
+end
+
 local function remember(guid, entry)
     if not known[guid] then
         if knownCount >= MAX_KNOWN then
@@ -43,6 +58,16 @@ end
 local function read(guid, unit, isRetry)
     local started = ns.isDevBuild and debugprofilestop()
     local items, pending = Gear.worn(unit)
+    if ns.isDevBuild then
+        note(
+            guid,
+            "%s as %s: %d items worn, %d not loaded",
+            isRetry and "read again" or "read",
+            unit,
+            countOf(items),
+            countOf(pending)
+        )
+    end
     if pending then
         loading = not isRetry and { guid = guid, items = pending } or nil
         return nil
@@ -58,9 +83,9 @@ local function read(guid, unit, isRetry)
     }
     remember(guid, entry)
     if started then
-        ns.log:info(
-            "tooltip",
-            "read a player: level %s, average %s, gear score %s, in %.2f ms",
+        note(
+            guid,
+            "level %s, average %s, gear score %s, in %.2f ms",
             tostring(entry.unitLevel),
             tostring(entry.average),
             tostring(entry.score),
@@ -106,7 +131,12 @@ end
 
 local function ask(guid)
     askedGuid, askedAt = guid, GetTime()
-    if not inspectInUse(guid) and CanInspect("mouseover") then
+    if inspectInUse(guid) then
+        note(guid, "not asked: the inspect window is in use")
+    elseif not CanInspect("mouseover") then
+        note(guid, "not asked: the game does not allow an inspect")
+    else
+        note(guid, "asked")
         NotifyInspect("mouseover")
     end
 end
@@ -177,7 +207,11 @@ end
 
 local function onGearArrived(guid, isRetry)
     local unit = Gear.visible(UnitTokenFromGUID(guid))
-    local entry = unit and read(guid, unit, isRetry)
+    if not unit then
+        note(guid, "the gear arrived, but no unit stands for the player any more")
+        return
+    end
+    local entry = read(guid, unit, isRetry)
     if not entry or guid ~= waitingGuid then
         return
     end
@@ -212,9 +246,12 @@ ns.modules[#ns.modules + 1] = function()
         end
     end)
 
-    ns.On("ITEM_DATA_LOAD_RESULT", function(itemId)
+    ns.On("ITEM_DATA_LOAD_RESULT", function(itemId, success)
         if not loading or not loading.items[itemId] then
             return
+        end
+        if not success then
+            note(loading.guid, "item %d did not load", itemId)
         end
         loading.items[itemId] = nil
         if not next(loading.items) then
