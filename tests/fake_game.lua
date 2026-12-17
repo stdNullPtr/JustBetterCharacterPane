@@ -1,11 +1,5 @@
--- A small stand-in for the game client: enough of the API to run the whole addon under LuaJIT.
--- It is strict on purpose. A frame method the stand-in does not have raises an error, so a test
--- fails instead of passing over a call the addon should not make.
---
---   local game = dofile("tests/fake_game.lua")()
---   game.wear("player", 16, 871, 1900)   -- slot, item id, enchant id
---   game.load()                          -- load the addon and fire ADDON_LOADED
---   game.window("Character"):Show()
+-- Strict on purpose: a frame method the stand-in does not have raises an error, so a test fails instead of
+-- passing over a call the addon should not make.
 
 local ADDON = "JustBetterCharacterPane"
 
@@ -29,8 +23,6 @@ local SLOT_IDS = {
     Ranged = 18,
     Ammo = 0,
 }
-
--- Frames and font strings -------------------------------------------------------------------------
 
 local Widget = {}
 Widget.__index = Widget
@@ -324,8 +316,6 @@ for method, value in pairs({ GetWidth = 37, GetHeight = 37, GetEffectiveScale = 
     end
 end
 
--- The game -----------------------------------------------------------------------------------------
-
 return function()
     local game = {
         SECRET = {}, -- stands for a value the game hides from addons
@@ -433,7 +423,6 @@ return function()
         end,
     }
 
-    -- Blizzard's Settings window ---------------------------------------------------------------
     -- Only what an addon may use without tainting the window: a category, and rows that go in
     -- through Blizzard's own registration. The helpers that put a row on a page from the addon's
     -- own code (Settings.CreateCheckbox, CreateSlider, CreateDropdown) are missing on purpose,
@@ -504,12 +493,10 @@ return function()
         end
     end
 
-    --- The addon's page in the Settings window, or nil when it registered none.
     function game.page()
         return game.pages[1]
     end
 
-    --- The player presses the button on the addon's page.
     function game.pressPageButton()
         for _, row in ipairs(game.pages[1].rows) do
             if row.buttonClick then
@@ -519,8 +506,6 @@ return function()
         end
         error("the page has no button")
     end
-
-    -- The rest of the interface ----------------------------------------------------------------
 
     env.UIParent = env.CreateFrame("Frame", "UIParent")
     -- The minimap: 140 across, its centre at 500, 400 on a screen with scale 1.
@@ -536,7 +521,6 @@ return function()
         return game.cursor.x, game.cursor.y
     end
 
-    -- The game's one tooltip. Strict like the rest: only what is listed here can be called.
     game.tooltip = { shown = false, lines = {} }
     env.GameTooltip = {
         SetOwner = function(_, owner, anchor)
@@ -575,7 +559,6 @@ return function()
         Label = { Left = 1, Right = 2, Top = 3, Min = 4, Max = 5 },
         Event = { OnValueChanged = "OnValueChanged" },
     }
-    -- The game's own words for the slots, in the player's language.
     for global, word in pairs({
         INVTYPE_HEAD = "Head",
         INVTYPE_NECK = "Neck",
@@ -593,15 +576,10 @@ return function()
         env[global] = word
     end
 
-    -- The addon's control panel ------------------------------------------------------------------
-
-    --- The addon's control panel window, or nil while it has not been built.
     function game.panel()
         return env.JustBetterCharacterPaneControlPanel
     end
 
-    --- The control with the label `text` below `root`: the frame that carries the text, or that
-    --- owns the piece of text. nil when there is none.
     local function find(root, text)
         if root.text == text then
             return root
@@ -622,13 +600,11 @@ return function()
         return nil
     end
 
-    --- The control of the open control panel that is labelled `label`.
     function game.control(label)
         local panel = assert(game.panel(), "the control panel has not been opened")
         return assert(find(panel, label), "the control panel has no control labelled " .. label)
     end
 
-    --- The slider on a row of the control panel.
     local function sliderOf(row)
         for _, child in ipairs(row.children) do
             if child.template == "MinimalSliderWithSteppersTemplate" then
@@ -651,8 +627,6 @@ return function()
         end
     end
 
-    --- The player sets the control labelled `label` of the control panel: ticks or unticks a
-    --- check box, or drags a slider to `value`.
     function game.choose(label, value)
         local control = game.control(label)
         if control.kind == "CheckButton" then
@@ -688,7 +662,6 @@ return function()
         return lines
     end
 
-    --- The addon's button on the minimap, or nil.
     function game.minimapButton()
         for _, child in ipairs(minimap.children) do
             if child.kind == "Button" then
@@ -698,7 +671,6 @@ return function()
         return nil
     end
 
-    --- The mouse moves onto a frame. Returns the tooltip as it then is.
     function game.hover(frame)
         if frame.scripts.OnEnter then
             frame.scripts.OnEnter(frame)
@@ -770,7 +742,6 @@ return function()
         end,
     }
 
-    --- Defines an item. `fields` may hold level, quality, classID, subClassID, cached, name.
     function game.item(itemId, fields)
         local item = { level = 60, quality = 3, classID = 4, subClassID = 4, cached = true, name = "Item " .. itemId }
         for key, value in pairs(fields or {}) do
@@ -780,7 +751,6 @@ return function()
         return item
     end
 
-    --- Puts an item in a unit's slot, defining it with default fields when it is new.
     function game.wear(unit, slotId, itemId, enchantId)
         if not game.items[itemId] then
             game.item(itemId)
@@ -789,7 +759,6 @@ return function()
         game.worn[unit][slotId] = ("item:%d:%s:::::::60:1484::75:::::::"):format(itemId, enchantId or "")
     end
 
-    --- Creates one of Blizzard's two windows with its slot buttons, hidden, as the client does.
     function game.window(prefix)
         local hostName = prefix == "Character" and "PaperDollFrame" or "InspectPaperDollFrame"
         if env[hostName] then
@@ -871,7 +840,6 @@ return function()
         end
     end
 
-    --- Fires a game event at every frame registered for it.
     function game.fire(event, ...)
         for _, frame in ipairs(frames) do
             if frame.events[event] and frame.scripts.OnEvent then
@@ -890,7 +858,6 @@ return function()
         return #due
     end
 
-    --- Loads the addon's files in TOC order and fires its ADDON_LOADED.
     function game.load()
         local ns = {}
         local handle = assert(io.open(ADDON .. "/" .. ADDON .. ".toc", "rb"))
@@ -951,7 +918,6 @@ return function()
         return nil
     end
 
-    --- The log lines of a level ("error", "warn", "info").
     function game.logged(level)
         local lines = {}
         for _, line in ipairs(game.ns.log:tail()) do

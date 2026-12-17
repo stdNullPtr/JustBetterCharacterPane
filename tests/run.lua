@@ -1,9 +1,3 @@
--- Test runner. Runs every tests/*_spec.lua under LuaJIT (Lua 5.1 semantics, like the game).
---
---   luajit tests/run.lua
---
--- A spec file receives the helper table `t` as its first argument and calls t.test(name, fn).
-
 local t = {}
 local passed, failures = 0, {}
 
@@ -22,7 +16,6 @@ function t.equal(actual, expected, label)
     end
 end
 
---- Loads one addon file the way the game does: with the addon name and the shared namespace.
 function t.loadAddonFile(path, ns)
     local chunk = assert(loadfile("JustBetterCharacterPane/" .. path))
     chunk("JustBetterCharacterPane", ns)
@@ -36,7 +29,6 @@ function t.readFile(path)
     return content
 end
 
---- Lists files below `dir` whose name matches the Lua pattern, with forward slashes.
 function t.listFiles(dir, pattern)
     local files = {}
     local pipe = assert(io.popen('dir /s /b "' .. dir:gsub("/", "\\") .. '"'))

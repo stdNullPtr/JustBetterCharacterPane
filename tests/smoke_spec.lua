@@ -1,6 +1,3 @@
--- Runs the whole addon against the stand-in game client (tests/fake_game.lua): load, open the
--- character pane, change gear, inspect someone. Catches errors in the flow between the files
--- that the per-file specs cannot see.
 local t = ...
 
 local helpers = dofile("tests/helpers.lua")

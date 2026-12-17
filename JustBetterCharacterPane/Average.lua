@@ -1,19 +1,9 @@
--- The average item level of the worn gear.
---
--- Character pane: an "Item Level" section at the top of the stats list, as retail has it.
--- Forever's client still ships retail's section in a pane it never shows; ours is built from
--- the same template, art and font.
---
--- Inspect window, which has no stats list: a figure with a small label under it, towards the
--- model's lower right corner.
 local _, ns = ...
 
 local L, Gear = ns.L, ns.Gear
 
 local Average = {}
 ns.Average = Average
-
--- Stats section --------------------------------------------------------------------------------
 
 -- Blizzard's category header is 40 high and its item level row 29.
 local HEADER_HEIGHT, ROW_HEIGHT = 40, 29
@@ -23,20 +13,12 @@ local WHEEL_STEP = 46
 -- Back at the top of the list and no further scrolling: the section returns after this long.
 local SETTLE_SECONDS = 0.4
 
---- Builds the section and makes room for it. Returns false when the client's stats list is not
---- the one this was written for.
----
---- The section is NOT added to Blizzard's list of stats. That list is rebuilt by Blizzard's code
---- from a global table, and an entry of ours in it would make that code run tainted: on this
---- client tainted code may not touch hidden values, and health and mana are hidden, so their
---- rows would break. Instead the section is a frame of our own above the list, inside the stats
---- box, and it is made to behave like the list's first section:
----   * At the top, the mouse wheel first slides the section out (the list's top edge rises with
----     it), then Blizzard's list scrolls as always. Scrolling up beyond the list's top slides the
----     section back in.
----   * Dragging the scroll bar away hides the section. Back at the top it returns.
---- Only the list's top anchor changes (no field of Blizzard's is written). Our code never asks
---- the list for a size: that would make the list lay itself out inside our call, and so tainted.
+-- The section is a frame of its own above Blizzard's list, not an entry in it. The list is rebuilt from a
+-- global table, and an entry of ours there would taint the code that reads it: on this client tainted code
+-- may not touch hidden values, which health and mana are, so their rows would break.
+--
+-- For the same reason only the list's top anchor is changed, and the list is never asked for its size: that
+-- would make it lay itself out inside our call.
 local function createSection(pane)
     local box = ns.Global("CharacterStatsPaneScrollBox")
     local list = box and box.ScrollBox
@@ -64,7 +46,6 @@ local function createSection(pane)
     header:SetPoint("BOTTOMLEFT", clip, "BOTTOMLEFT", 0, ROW_HEIGHT)
     header:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, ROW_HEIGHT)
     header:SetHeight(HEADER_HEIGHT)
-    -- The game's own word for it, in the player's language.
     header.Title:SetText(ns.Global("STAT_AVERAGE_ITEM_LEVEL") or L.ITEM_LEVEL)
 
     local row = CreateFrame("Frame", nil, clip)
@@ -77,11 +58,8 @@ local function createSection(pane)
     local value = row:CreateFontString(nil, "ARTWORK", "Game15Font_o1")
     value:SetPoint("CENTER", 0, -1)
 
-    -- Takes the wheel before Blizzard's list does, while the section is (partly) in view. It
-    -- lies over section and list but takes no clicks or hovering, so the stat rows still show
-    -- their tooltips.
-    -- Its rect is section plus list, whatever the section's state: the list's rect as Blizzard
-    -- made it.
+    -- Takes the wheel before Blizzard's list does, while the section is (partly) in view. It takes no clicks
+    -- or hovering, so the stat rows still show their tooltips. Its rect is the list's as Blizzard made it.
     local catcher = CreateFrame("Frame", nil, box)
     catcher:SetPoint("TOPLEFT", top.relativeTo, top.relativePoint, top.x, top.y)
     catcher:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT")
@@ -122,7 +100,6 @@ local function createSection(pane)
     end
 
     catcher:SetScript("OnMouseWheel", function(_, delta)
-        -- Wheel down slides the section out, wheel up slides it in.
         ns.Safe(slide, delta < 0 and WHEEL_STEP or -WHEEL_STEP)
     end)
 
@@ -175,7 +152,6 @@ local function createSection(pane)
         ns.log:warn("average", "the stats list announces no scrolling: the item level section stays pinned")
     end
 
-    -- Each time the stats are opened the section starts in view, if the list is at its top.
     clip:SetScript("OnShow", function()
         if not scrolled then
             ns.Safe(slide, -SECTION_HEIGHT)
@@ -191,7 +167,6 @@ local function createSection(pane)
         if nowAvailable ~= available then
             available = nowAvailable
             if available then
-                -- An average has appeared (switched on, or the first data arrived): into view.
                 if scrolled then
                     apply()
                 else
@@ -207,8 +182,6 @@ local function createSection(pane)
     ns.log:info("average", "%s: item level section above the stats list, %d high", pane.name, SECTION_HEIGHT)
     return true
 end
-
--- Badge ----------------------------------------------------------------------------------------
 
 -- The badge hangs at the upper left corner of the second trinket: figure above the gap between
 -- the two trinkets, label below it, both ending this far left of the slots. Lower would run
@@ -230,7 +203,6 @@ local function createBadge(pane)
             holder:SetAllPoints(parent)
             local figure = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
             local label = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            -- The label has the size of the slots' enchant text, the figure stands out from it.
             pane.sizeAverage = function()
                 local fontFile = figure:GetFont()
                 if fontFile then
@@ -255,19 +227,11 @@ local function createBadge(pane)
     return false
 end
 
---- Notes where the window's average item level goes, and builds that place if the average is
---- switched on. `inStats` asks for the section in the stats list; a window without one, or a
---- client where the list is not as expected, gets the badge.
 function Average.create(pane, inStats)
     pane.inStats = inStats
     Average.applySettings(pane)
 end
 
---- Follows the settings after one of them changed (and at start-up).
----
---- Nothing is built while the average is switched off. The place is built the first time the
---- average is wanted. Switched off later, the section slides away and the list has its room
---- back (see `setAverage` with no text).
 function Average.applySettings(pane)
     if not pane.host then
         return -- the window does not exist yet (the inspect window loads on demand)
@@ -283,11 +247,8 @@ function Average.applySettings(pane)
     end
 end
 
--- The number -----------------------------------------------------------------------------------
-
---- The average over the worn items as the slots show them, and how many there are. Used when the
---- game has no average of its own to give. The ranged slot is left out, as the game leaves it out
---- of its own average (seen in game: 59.50 for sixteen slots averaging 59.5 plus a 65 libram).
+-- The ranged slot is left out, as the game leaves it out of its own average (it gives 59.50 for sixteen
+-- slots averaging 59.5 plus a level 65 libram).
 local function ownAverage(pane)
     local sum, count = 0, 0
     for i = 1, #pane.widgets do
@@ -303,7 +264,6 @@ local function ownAverage(pane)
     return sum / count, count
 end
 
---- Brings the window's average up to date.
 function Average.update(pane)
     pane.averageStale = false
     local setAverage = pane.setAverage

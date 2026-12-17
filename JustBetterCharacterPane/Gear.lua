@@ -1,4 +1,3 @@
--- Reads one equipped item from the game: item level, quality, enchant and the enchant's text.
 local _, ns = ...
 
 local ItemLink, EnchantText = ns.ItemLink, ns.EnchantText
@@ -27,7 +26,6 @@ local function visible(value)
     return value
 end
 
---- The lines of an item's tooltip as { text = string, type = number? }, or nil without a tooltip.
 --- @param hyperlink string An item link or item string
 function Gear.tooltipLines(hyperlink)
     local data = C_TooltipInfo.GetHyperlink(hyperlink)
@@ -74,14 +72,11 @@ local function lookUpEnchant(itemString, enchantId)
     return entry
 end
 
---- The link of the item `unit` wears in `slotId`, or nil for an empty slot.
 function Gear.link(unit, slotId)
     return visible(GetInventoryItemLink(unit, slotId))
 end
 
---- Fills `out` with what the display needs for the item `unit` wears in `slotId`:
---- link, itemId, enchantId, itemLevel, quality, takesScope, isFishingPole, enchantShort,
---- enchantRaw, and pending (true while the game has not delivered all the item's data yet).
+--- `out.pending` is true while the game has not delivered all the item's data yet.
 --- @return boolean hasItem false for an empty slot
 function Gear.read(unit, slotId, out)
     local link = Gear.link(unit, slotId)
@@ -120,8 +115,6 @@ function Gear.read(unit, slotId, out)
     return true
 end
 
---- The average item level of what `unit` wears as the game itself computes it, or nil when the
---- game has none to give. `unit` is "player" or the unit being inspected.
 function Gear.averageLevel(unit)
     local level
     if unit == "player" then
@@ -136,7 +129,6 @@ function Gear.averageLevel(unit)
     return nil
 end
 
---- The level of `unit`, or nil when the game hides it.
 function Gear.unitLevel(unit)
     return visible(UnitLevel(unit))
 end

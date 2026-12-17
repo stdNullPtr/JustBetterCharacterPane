@@ -1,15 +1,11 @@
 -- Keeps README.md in step with the addon.
 --
--- The Configuration and Commands tables of the README are generated from the addon itself: it
--- is loaded against the stand-in game client of the tests, and the tables are written from the
--- settings it lists for its control panel and the slash commands it registers. Labels,
--- defaults and descriptions are therefore the ones the player sees in game.
+-- Its Configuration and Commands tables are written from the settings and slash commands of the
+-- addon, which is loaded against the stand-in game client of the tests.
 --
 --   luajit tools/readme.lua           rewrite the generated tables in README.md
 --   luajit tools/readme.lua --check   fail if README.md differs from what would be generated,
 --                                     or links to a file that is not in the repository
---
--- tools/check.ps1 runs the check, so the pre-commit hook and CI do too.
 
 local README = "README.md"
 local checkOnly = arg[1] == "--check"
@@ -21,11 +17,9 @@ local function readFile(path)
     return (content:gsub("\r\n", "\n"))
 end
 
--- The addon, loaded the way the tests load it.
 local game = dofile("tests/fake_game.lua")()
 local ns = game.load()
 
---- Text for a table cell: one line, with the column separator escaped.
 local function cell(text)
     return (tostring(text):gsub("%s*\n%s*", " "):gsub("|", "\\|"))
 end
@@ -46,49 +40,56 @@ local function defaultOf(control)
     return control.default and "On" or "Off"
 end
 
-local function settingsTable()
-    local lines = {
-        "| Section | Setting | Default | Description |",
-        "|---|---|---|---|",
-    }
-    for _, section in ipairs(ns.Options.sections) do
-        local function row(setting, default, description)
-            lines[#lines + 1] = ("| %s | %s | %s | %s |"):format(
-                cell(section.title),
-                cell(setting),
-                cell(default),
-                cell(description)
-            )
+local function markdownTable(header, rows)
+    local widths = {}
+    for column, text in ipairs(header) do
+        widths[column] = #text
+    end
+    for _, row in ipairs(rows) do
+        for column, text in ipairs(row) do
+            widths[column] = math.max(widths[column], #text)
         end
-        local grouped = {}
-        for _, controls in ipairs(section.rows) do
-            for _, control in ipairs(controls) do
-                grouped[#grouped + 1] = control
-            end
+    end
+    local function line(cells, fill)
+        local parts = {}
+        for column, text in ipairs(cells) do
+            parts[column] = fill and fill:rep(widths[column] + 2)
+                or (" " .. text .. (" "):rep(widths[column] - #text + 1))
         end
-        -- The section's switches in the order of the control panel.
-        for _, control in ipairs(grouped) do
-            row(control.label, defaultOf(control), control.tip)
-        end
+        return "|" .. table.concat(parts, "|") .. "|"
+    end
+    local lines = { line(header), line(header, "-") }
+    for _, row in ipairs(rows) do
+        lines[#lines + 1] = line(row)
     end
     return table.concat(lines, "\n")
 end
 
+local function settingsTable()
+    local rows = {}
+    for _, section in ipairs(ns.Options.sections) do
+        for _, controls in ipairs(section.rows) do
+            for _, control in ipairs(controls) do
+                rows[#rows + 1] =
+                    { cell(section.title), cell(control.label), cell(defaultOf(control)), cell(control.tip) }
+            end
+        end
+    end
+    return markdownTable({ "Section", "Setting", "Default", "Description" }, rows)
+end
+
 local function commandsTable()
-    local lines = {
-        "| Command | Description |",
-        "|---|---|",
-    }
+    local rows = {}
     for _, help in ipairs(ns.CommandHelp()) do
         -- One help text can describe several forms of a command, one per line.
         for line in (help .. "\n"):gmatch("%s*(.-)\n") do
             local command, description = line:match("^(/.-) %- (.+)$")
             if command then
-                lines[#lines + 1] = ("| `%s` | %s |"):format(cell(command), cell(sentence(description)))
+                rows[#rows + 1] = { ("`%s`"):format(cell(command)), cell(sentence(description)) }
             end
         end
     end
-    return table.concat(lines, "\n")
+    return markdownTable({ "Command", "Description" }, rows)
 end
 
 local BLOCKS = {
@@ -96,7 +97,6 @@ local BLOCKS = {
     { name = "commands", render = commandsTable },
 }
 
---- The README with each generated block replaced by what the addon says now.
 local function generate(text)
     for _, block in ipairs(BLOCKS) do
         local first = ("<!-- generated:%s:start -->"):format(block.name)
@@ -106,12 +106,11 @@ local function generate(text)
         if not (from and untilFrom) then
             error(("%s has no %s ... %s block"):format(README, first, last))
         end
-        text = text:sub(1, to) .. "\n" .. block.render() .. "\n" .. text:sub(untilFrom)
+        text = text:sub(1, to) .. "\n\n" .. block.render() .. "\n\n" .. text:sub(untilFrom)
     end
     return text
 end
 
---- Relative links and images of the README that point at no file of the repository.
 local function brokenLinks(text)
     local broken = {}
     for target in text:gmatch("%]%(([^%)%s]+)%)") do

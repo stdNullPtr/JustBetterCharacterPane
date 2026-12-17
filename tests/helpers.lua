@@ -1,14 +1,9 @@
--- What the specs that run the whole addon share: a dressed character and a few checks.
---
---   local helpers = dofile("tests/helpers.lua")
 local helpers = {}
 
 helpers.newGame = dofile("tests/fake_game.lua")
 
 local HEAD, NECK, FINGER, MAIN_HAND, OFF_HAND, RANGED = 1, 2, 11, 16, 17, 18
 
---- A level 60 character in mixed gear, with every kind of case the display has to handle. The
---- character pane exists and is closed.
 function helpers.dressedGame()
     local game = helpers.newGame()
     game.enchants[1900] = { text = "Enchanted: Crusader", marked = true }
@@ -27,7 +22,6 @@ function helpers.dressedGame()
     return game
 end
 
---- Fails when the addon logged an error.
 function helpers.noErrors(game)
     local errors = game.logged("error")
     if #errors > 0 then

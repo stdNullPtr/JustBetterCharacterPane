@@ -1,5 +1,3 @@
--- Every L.KEY used in the addon must be defined in the English locale, and the TOC must list
--- every Lua file. Both mistakes are silent in game.
 local t = ...
 
 local ADDON = "JustBetterCharacterPane"

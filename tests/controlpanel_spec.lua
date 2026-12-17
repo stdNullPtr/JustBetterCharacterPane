@@ -1,5 +1,3 @@
--- The control panel, the minimap button and the addon's page in the game's Settings window, run
--- against the stand-in game client the way a player uses them: by the labels on screen.
 local t = ...
 
 local helpers = dofile("tests/helpers.lua")
@@ -7,8 +5,6 @@ local dressedGame, noErrors, redOf = helpers.dressedGame, helpers.noErrors, help
 
 local HEAD = 1
 
---- A dressed character with the addon loaded, the character pane open and the control panel
---- opened by its slash command.
 local function gameWithPanel(prepare)
     local game = dressedGame()
     if prepare then
@@ -23,8 +19,6 @@ end
 local function slash(game, text)
     game.env.SlashCmdList.JUSTBETTERCHARACTERPANE(text)
 end
-
--- The window -----------------------------------------------------------------------------------
 
 t.test("the control panel lists every setting under three headers", function()
     local game = gameWithPanel()
@@ -136,8 +130,6 @@ t.test("a client without Blizzard's slider gets the window without the text size
     t.equal(#game.logged("warn"), 1, "one warning")
     noErrors(game)
 end)
-
--- The settings ---------------------------------------------------------------------------------
 
 t.test("the switches for item level, enchant and missing enchants show at once", function()
     local game = gameWithPanel()
@@ -296,9 +288,6 @@ t.test("the Defaults button puts every listed setting back and the controls show
     noErrors(game)
 end)
 
--- The minimap button ---------------------------------------------------------------------------
-
---- Where the button's centre is from the minimap's, rounded.
 local function offsetOf(button)
     local point = button.points[1]
     return ("%s %s %.0f %.0f"):format(point[1], point[3], point[4], point[5])
@@ -383,8 +372,6 @@ t.test("a client without a minimap frame gets no button, and a warning in the lo
     t.equal(game.panel():IsShown(), true, "the window still opens by its command")
     noErrors(game)
 end)
-
--- The page in the game's Settings window -------------------------------------------------------
 
 t.test("the addon's page in the game's Settings window holds one button, which opens the control panel", function()
     local game = dressedGame()

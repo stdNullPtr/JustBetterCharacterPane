@@ -1,7 +1,4 @@
--- Reads item links. Pure Lua: no game API, so it runs in tests.
---
--- An item link carries an item string, "item:<id>:<enchant>:<gem1>:...". The enchant is the second
--- field. In Forever a random suffix is a bonus id further along, which this addon does not need.
+-- An item string is "item:<id>:<enchant>:<gem1>:...". In Forever a random suffix is a bonus id further along.
 local _, ns = ...
 
 local ItemLink = {}
@@ -31,7 +28,6 @@ function ItemLink.parse(link)
     return itemId, enchantId, itemString
 end
 
---- The same item without its enchant, to compare the two tooltips.
 --- @param itemString string
 --- @return string
 function ItemLink.withoutEnchant(itemString)

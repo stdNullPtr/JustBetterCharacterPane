@@ -1,8 +1,3 @@
--- Colours an item level by how high it is for the character wearing the item: grey for gear the
--- character has far outgrown, then white, green and blue, up to purple for the best there is.
--- Between two of those the colour blends, so every level looks a little different.
--- Pure Lua: no game API, so it runs in tests.
---
 -- The measure is the item's level minus the character's level ("lead"). The game has no scale of
 -- its own for this, so the anchors live here. Source: the item database of the wowsims Forever
 -- simulator (version 1.0.23), read on 2026-12-04:

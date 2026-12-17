@@ -1,12 +1,7 @@
--- Records what the game reports for every slot, for bug reports and for checking the addon
--- against a new game version: where the slots are, each item's link and its tooltip lines.
--- `/jbcp dump` saves it on request; a development build also saves it the first time each
--- window opens in a session. Read it from the saved file with tools/saved.lua.
 local _, ns = ...
 
 local L, Gear, ItemLink = ns.L, ns.Gear, ns.ItemLink
 
--- Give late item data a moment to arrive before the automatic dump.
 local AUTO_DUMP_DELAY = 2
 
 --- "x y w h" of a frame inside its window, in the window's own units from its top left corner.

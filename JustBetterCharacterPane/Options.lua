@@ -1,6 +1,3 @@
--- The settings the player can change, as the control panel lists them: what each is called, how
--- it reads and writes the saved settings, and what it starts as. No frames here; the window is
--- ControlPanel.lua.
 local _, ns = ...
 
 local L = ns.L
@@ -11,16 +8,13 @@ ns.Options = Options
 -- Text sizes on offer. The slots are 37 wide, so an item level above 14 no longer fits its corner.
 local FONT_MIN, FONT_MAX = 8, 14
 
---- The control panel's sections, top to bottom, filled at start-up. A section is
---- { title, rows = { { control, ... }, ... } }: `rows` are its controls as they stand side by side.
---- A control is { id, kind = "check" | "slider", label, tip, default, get, set }; a slider also
---- has min and max.
+--- A section is { title, rows = { { control, ... }, ... } }. A control is { id, kind = "check" | "slider",
+--- label, tip, default, get, set }; a slider also has min and max.
 Options.sections = {}
 
 local function build()
     local settings, defaults = ns.db.settings, ns.defaultSettings
 
-    --- A switch for one yes-or-no entry of the saved settings.
     local function toggle(key, label, tip)
         return {
             id = key,
@@ -96,7 +90,6 @@ local function build()
     }
 end
 
---- Calls `visit(control)` for every control of every section.
 local function each(visit)
     for _, section in ipairs(Options.sections) do
         for _, row in ipairs(section.rows) do
@@ -107,7 +100,6 @@ local function each(visit)
     end
 end
 
---- The control named `id`, or nil.
 function Options.find(id)
     local found
     each(function(control)
@@ -118,8 +110,7 @@ function Options.find(id)
     return found
 end
 
---- The player set `control` to `value`. A change is logged and shown at once; a slider being
---- dragged also hands over values that change nothing, and those do nothing.
+-- A slider being dragged also hands over values that change nothing.
 function Options.change(control, value)
     local before = control.get()
     control.set(value)
@@ -130,8 +121,6 @@ function Options.change(control, value)
     end
 end
 
---- Puts every listed setting back to what the addon starts with. Where the window and the
---- minimap button stand is not a listed setting and stays.
 function Options.reset()
     local changed = 0
     each(function(control)
