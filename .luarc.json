@@ -21,5 +21,14 @@
         "SLASH_JUSTBETTERCHARACTERPANE1",
         "SLASH_JUSTBETTERCHARACTERPANE2"
     ],
+    "diagnostics.groupFileStatus": {
+        "ambiguity": "Any",
+        "await": "Any",
+        "duplicate": "Any",
+        "redefined": "Any",
+        "type-check": "Any",
+        "unbalanced": "Any",
+        "unused": "Any"
+    },
     "telemetry.enable": false
 }

@@ -1,5 +1,3 @@
--- A size-capped log kept in SavedVariables. Pure Lua: no game API, so it runs in tests.
--- Log state changes, never per-frame or per-event noise.
 local _, ns = ...
 
 local format = string.format
@@ -8,9 +6,9 @@ local Log = {}
 Log.__index = Log
 ns.Log = Log
 
---- @param store table Persisted table; the log keeps `entries` and `head` in it.
---- @param capacity integer Maximum number of lines kept; older lines are overwritten.
---- @param clock fun(): number Returns the current time in seconds.
+--- @param store table
+--- @param capacity integer
+--- @param clock fun(): number
 function Log.new(store, capacity, clock)
     store.entries = store.entries or {}
     store.head = store.head or 0
@@ -22,7 +20,6 @@ function Log.new(store, capacity, clock)
     return setmetatable({ store = store, capacity = capacity, clock = clock }, Log)
 end
 
---- Appends one line. `message` may contain format placeholders for the extra arguments.
 function Log:add(level, topic, message, ...)
     if select("#", ...) > 0 then
         message = format(message, ...)
@@ -45,7 +42,6 @@ function Log:error(topic, message, ...)
     self:add("error", topic, message, ...)
 end
 
---- Returns the newest `count` lines (all when nil), oldest first.
 function Log:tail(count)
     local entries = self.store.entries
     local total = #entries

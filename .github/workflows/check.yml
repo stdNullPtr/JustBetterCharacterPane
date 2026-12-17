@@ -1,5 +1,6 @@
 name: check
 
+# Formatter, linter, type checker, tests and README check, on every push and pull request.
 on:
   workflow_call:
   push:
@@ -8,13 +9,26 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      # Pinned to a commit, not a tag: tags can be moved.
+      # Actions are pinned to a commit, not a tag: tags can be moved.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # tools/setup.ps1 names every version and hash, so its content is the cache key. It skips
+      # what is already there.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            tools/bin
+            tools/vendor
+          key: tools-${{ runner.os }}-${{ hashFiles('tools/setup.ps1') }}
       - name: Install pinned tools
         shell: pwsh
         run: ./tools/setup.ps1 -InstallLuaJIT

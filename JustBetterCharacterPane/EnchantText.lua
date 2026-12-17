@@ -1,5 +1,3 @@
--- Turns the enchant line of an item tooltip into the short text shown next to a slot.
--- Pure Lua: no game API, so it runs in tests.
 local _, ns = ...
 
 local EnchantText = {}
@@ -9,7 +7,6 @@ local function escapePattern(text)
     return (text:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
 end
 
---- Removes what the game may embed in tooltip text: colour codes, textures and atlas markup.
 --- @param text string
 --- @return string
 function EnchantText.plain(text)
@@ -18,8 +15,7 @@ function EnchantText.plain(text)
     return (text:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
---- Returns the text inside a wrapper such as "Enchanted: %s", or the text itself when the wrapper
---- does not match. The wrapper is the game's own format string, so this works in every language.
+--- `wrapper` is the game's own format string ("Enchanted: %s"), so this works in every language.
 --- @param text string
 --- @param wrapper string?
 --- @return string
@@ -34,7 +30,7 @@ function EnchantText.unwrap(text, wrapper)
     return text:match("^" .. escapePattern(before) .. "(.-)" .. escapePattern(after) .. "$") or text
 end
 
---- Prepares a word list ({ phrase, replacement }, longer phrases first) for `shorten`.
+--- `words` holds { phrase, replacement } pairs, longer phrases first.
 --- @param words table[]
 --- @return table[]
 function EnchantText.compile(words)
@@ -50,8 +46,6 @@ function EnchantText.compile(words)
     return compiled
 end
 
---- Shortens enchant text: "+7 Stamina" becomes "+7 Sta", "Defense +5" becomes "+5 Def", and
---- "Spell Power +4 and Armor +24" becomes "+4 SP, +24 Armor".
 --- @param text string
 --- @param compiled table[]? From `compile`; nil leaves the words as they are.
 --- @return string
@@ -80,7 +74,6 @@ function EnchantText.shorten(text, compiled)
     return (table.concat(parts, ", "):gsub("%s+", " "))
 end
 
---- Finds the enchant line among tooltip lines.
 --- @param lines table[] { text = string, type = number? } of the item as worn
 --- @param enchantLineType number? The game's line type for a permanent enchant, when it has one
 --- @param bareLines table[]? Lines of the same item without its enchant

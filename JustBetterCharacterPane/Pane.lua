@@ -1,6 +1,3 @@
--- Draws item level and enchant at the gear slots of the character pane and the inspect window.
--- Each slot gets two pieces of text: the item level inside the slot's box and the enchant
--- beside it.
 local _, ns = ...
 
 local L, Gear, Rules, LevelColor, Average = ns.L, ns.Gear, ns.Rules, ns.LevelColor, ns.Average
@@ -59,18 +56,14 @@ local INSPECT_LAYOUT = {
 -- what fits between the slot's top and bottom edge at the default text size.
 local WEAPON_LINES = 3
 
--- Space left between an outer weapon's text and another addon's button, and the least width the
--- text keeps however little room there is.
 local OBSTACLE_GAP, MIN_TEXT_WIDTH = 3, 30
 
 -- Distance of the enchant text from the slot's edge: clear of the border art around the icon.
 -- Above the middle weapon the art is thinner.
 local GAP, GAP_ABOVE = 8, 5
--- The item level sits in the top left corner of the slot's box, this far in. That is where bag
--- addons draw it on bag items (Bagnon's does), so bags and character pane read alike, and the
--- slot's own marks stay clear: a stack or charge count is bottom right, a cooldown in the middle.
--- The font leaves more room left of a digit than above it, so the number goes less far in than
--- down to stand at the same distance from both edges.
+-- The top left corner of the slot's box is where bag addons draw the item level on bag items. A stack count
+-- is bottom right and a cooldown in the middle. The font leaves more room left of a digit than above it, so
+-- the number goes less far in than down.
 local LEVEL_INSET_X, LEVEL_INSET_Y = 3, 4
 local ENCHANT_COLOR = { 0.35, 1, 0.35 }
 local MISSING_COLOR = { 1, 0.2, 0.2 }
@@ -99,12 +92,8 @@ local inspect = newPane("inspect window", "Inspect", INSPECT_LAYOUT, function()
 end)
 ns.panes = { character, inspect }
 
---- Functions called with the pane each time one of the two windows is shown.
 ns.onPaneShown = {}
 
--- Layout ---------------------------------------------------------------------------------------
-
---- Gives a slot's two texts the size from the settings. The item level is one size larger.
 local function setFonts(widget)
     local fontFile = widget.level:GetFont()
     if fontFile then
@@ -135,8 +124,6 @@ local function createWidget(pane, button, spec)
         width = layout.weapon
     end
     local oneLine = spec.weapon == true and layout.weaponOneLine == true
-    -- A long enchant wraps onto a second line (where there is room for one); what still does not
-    -- fit is cut off with an ellipsis instead of running into the other column.
     enchant:SetWidth(width)
     enchant:SetJustifyH(JUSTIFY[spec.side])
     enchant:SetWordWrap(not oneLine)
@@ -159,8 +146,6 @@ local function createWidget(pane, button, spec)
     return widget
 end
 
---- Anchors the enchant text: beside the slot and centred on it (two lines centre themselves),
---- or above the middle weapon.
 local function place(pane, widget)
     local anchor = widget.button
     if widget.after then
@@ -177,7 +162,6 @@ local function place(pane, widget)
     local enchant, side = widget.enchant, widget.side
     enchant:ClearAllPoints()
     if side == "TOP" then
-        -- Grows upwards, away from the slot.
         enchant:SetPoint("BOTTOM", anchor, "TOP", 0, GAP_ABOVE)
     elseif side == "LEFT" then
         enchant:SetPoint("RIGHT", anchor, "LEFT", -GAP, 0)
@@ -186,8 +170,6 @@ local function place(pane, widget)
     end
 end
 
---- How wide an outer weapon's enchant text may be: its full width, or less when another addon's
---- button sits level with the text where it would run.
 local function roomFor(pane, widget)
     local full = widget.fullWidth
     local obstacle = pane.layout.obstacle and ns.Global(pane.layout.obstacle)
@@ -205,13 +187,9 @@ local function roomFor(pane, widget)
     local scale = obstacle:GetEffectiveScale() / widget.button:GetEffectiveScale()
     theirLeft, theirRight, theirTop, theirBottom =
         theirLeft * scale, theirRight * scale, theirTop * scale, theirBottom * scale
-    -- What counts is one line of letters at the text's middle, where a text that fits on one line
-    -- stands. The text's own box is taller than its letters, and taller again once it has
-    -- wrapped; measured by that box, a button that only comes near would narrow the text.
-    -- The letters themselves are about 0.7 of the text size high. Example: on the inspect
-    -- window the ranged slot's middle is 4.5 above the top of Pawn's button, which leaves 36
-    -- of width where "+7 Dmg" needs about 40. Measured by the box, or by the full text size,
-    -- the button would count as in the way, although on screen the text stands clear above it.
+    -- What counts is one line of letters at the text's middle; letters are about 0.7 of the text size high.
+    -- The text's own box is taller, and taller again once it has wrapped: measured by that box, a button
+    -- that only comes near would narrow the text.
     local middle, half = (top + bottom) / 2, ns.db.settings.fontSize * 0.35
     if theirBottom >= middle + half or theirTop <= middle - half then
         return full -- above or below the line
@@ -233,15 +211,12 @@ local function roomFor(pane, widget)
     return math.max(MIN_TEXT_WIDTH, math.min(full, room))
 end
 
--- Content --------------------------------------------------------------------------------------
-
 local maxLevel
 local info = {} -- reused for every read
 -- The five colours an item level blends through, worst to best: the client's own quality colours,
 -- which follow what the player set up in the game's options.
 local palette = LevelColor.STANDARD
 
---- The colour for an item level that is `lead` above the wearer's level.
 function ns.ColorForLead(lead)
     return LevelColor.blend(lead, palette)
 end
@@ -277,8 +252,8 @@ local function clear(widget)
     widget.itemLevel = nil
 end
 
---- Brings one slot's text up to date. Runs inside Blizzard's own slot update, which fires often,
---- so the usual case (same item as last time) returns after one comparison.
+-- Runs inside Blizzard's own slot update, which fires often, so the usual case (same item as last time)
+-- returns after one comparison.
 local function show(pane, widget, force)
     local unit = pane.unit()
     local link = unit and Gear.link(unit, widget.slotId)
@@ -300,7 +275,6 @@ local function show(pane, widget, force)
     if settings.showItemLevel and info.itemLevel then
         levelText = tostring(info.itemLevel)
     end
-    -- The enchant and the marker for a missing one share a place and have a switch each.
     local enchantText, color = "", ENCHANT_COLOR
     if info.enchantId then
         if settings.showEnchant then
@@ -316,7 +290,6 @@ local function show(pane, widget, force)
     widget.level:SetText(levelText)
     local red, green, blue = 1, 1, 1
     if settings.levelColor == "level" and unitLevel and info.itemLevel then
-        -- How high the item is for its wearer. The slot's border already shows the quality.
         red, green, blue = LevelColor.blend(info.itemLevel - unitLevel, palette)
     elseif info.quality then
         -- The call returns a fourth value (a colour code) that must not reach SetTextColor.
@@ -328,8 +301,6 @@ local function show(pane, widget, force)
     if enchantText ~= "" then
         place(pane, widget)
         if widget.weapon then
-            -- Now that the text has its place: is another addon's button in its way? The text
-            -- gets the room that is left and wraps in it, centred on the slot.
             local width, lines = roomFor(pane, widget), WEAPON_LINES
             if widget.oneLine then
                 if widget.enchant:GetUnboundedStringWidth() <= width then
@@ -352,7 +323,6 @@ local function show(pane, widget, force)
         retryLater(pane)
     end
 
-    -- A development build logs every change of what a slot shows; a release build stays quiet.
     if ns.isDevBuild then
         local shown = levelText .. "|" .. enchantText
         if shown ~= widget.shown then
@@ -382,7 +352,6 @@ function refreshPane(pane, force)
     Average.update(pane)
 end
 
---- Reads every slot of both windows again.
 function ns.RefreshAll()
     for i = 1, #ns.panes do
         ns.panes[i].retries = 0
@@ -390,12 +359,8 @@ function ns.RefreshAll()
     end
 end
 
---- Functions called after a setting changed, once the two windows follow it: for the parts of
---- the addon that load after this file (the control panel, the minimap button).
 ns.onSettingsApplied = {}
 
---- Makes everything follow the saved settings, after one of them changed. A window that is
---- closed catches up when it opens, as every opening reads all slots again.
 function ns.ApplySettings()
     for i = 1, #ns.panes do
         local pane = ns.panes[i]
@@ -410,9 +375,6 @@ function ns.ApplySettings()
     end
 end
 
--- Hooks ----------------------------------------------------------------------------------------
-
---- Creates the text for a window's slots and follows Blizzard's updates of them.
 --- @param hostName string The frame that holds the slots; its OnShow means "window opened"
 --- @param updateName string Blizzard's global function that redraws one slot button
 --- @param inStats boolean The window has Blizzard's stats list, which takes the average item level

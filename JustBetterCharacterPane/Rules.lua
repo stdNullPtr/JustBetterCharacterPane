@@ -1,6 +1,3 @@
--- Which gear slots can hold an enchant in World of Warcraft: Forever.
--- Pure Lua: no game API, so it runs in tests.
---
 -- The game has no call that says "this item could be enchanted", so the list lives here.
 -- Source: the enchant list of the wowsims Forever simulator (its item database, version 1.0.23),
 -- read on 2026-12-04, grouped by the item type each enchant applies to:

@@ -1,8 +1,3 @@
--- The round button on the minimap's edge. A click opens or closes the control panel; dragging
--- moves the button around the edge.
---
--- The button is a frame of our own, a child of the minimap so that it moves and hides with it.
--- Nothing of Blizzard's is written to.
 local _, ns = ...
 
 local L, ControlPanel = ns.L, ns.ControlPanel
@@ -10,27 +5,22 @@ local L, ControlPanel = ns.L, ns.ControlPanel
 local MinimapButton = {}
 ns.MinimapButton = MinimapButton
 
--- The ring button as Blizzard's own classic minimap draws it (its mail button): 33 across, the
--- icon 18 across and 7 right, 6 down, the ring art 52 across from the top left corner.
+-- The measures of Blizzard's own ring button on the classic minimap (its mail button).
 local SIZE, ICON_SIZE, ICON_X, ICON_Y, RING_SIZE = 33, 18, 7, -6, 52
 local RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
 local HIGHLIGHT = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"
--- A plate helm: gear, as on the character pane. (The icon of Lightforge Helm.)
 local ICON = "Interface\\Icons\\INV_Helmet_08"
 -- How far outside the minimap's edge the button's centre sits.
 local OUTSIDE = 5
 
--- The button has a name so that addons which gather minimap buttons into one place find it:
--- they look through the minimap's children for names like this one (MinimapButtonButton, for
--- one, wants a name containing "MinimapButton" that does not end in a number). Such an addon
--- then takes the button over: it gives it another parent, removes the
--- drag scripts and makes SetPoint do nothing, so nothing here may depend on those.
+-- Addons that gather minimap buttons into one place look through the minimap's children for names like this
+-- one. Such an addon gives the button another parent, removes its drag scripts and makes SetPoint do nothing,
+-- so nothing here may depend on those.
 local BUTTON_NAME = "JustBetterCharacterPaneMinimapButton"
 
 local button
 local minimap -- the game's minimap frame; the button's parent until another addon gathers it
 
---- Puts the button at its saved angle: degrees, counter-clockwise from the minimap's right.
 local function place()
     local angle = math.rad(ns.db.settings.minimapAngle)
     local radius = minimap:GetWidth() / 2 + OUTSIDE
@@ -46,7 +36,6 @@ local function place()
     button:SetPoint("CENTER", minimap, "CENTER", x, y)
 end
 
---- While the button is dragged: follow the mouse around the minimap's centre.
 local function followMouse()
     local centerX, centerY = minimap:GetCenter()
     local mouseX, mouseY = GetCursorPosition()
@@ -86,7 +75,6 @@ local function build()
     end)
     button:SetScript("OnLeave", ns.HideTooltip)
 
-    -- The one OnUpdate of the addon runs only while the button is being dragged.
     button:RegisterForDrag("LeftButton")
     button:SetScript("OnDragStart", function(self)
         ns.HideTooltip()
@@ -100,7 +88,6 @@ local function build()
     end)
 end
 
---- Follows the settings: shown or hidden, at its angle.
 function MinimapButton.applySettings()
     if not button then
         return

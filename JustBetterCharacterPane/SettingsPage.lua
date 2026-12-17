@@ -1,27 +1,15 @@
--- The addon's page in the game's Settings window (Options, AddOns): one button that opens the
--- control panel. The settings themselves are in the control panel, because Blizzard's Settings
--- window closes the character pane, where they take effect.
+-- Forever's Settings code keeps addons behind a taint barrier (Blizzard_SettingsInbound.lua). Categories and
+-- Settings.RegisterInitializer cross it. The helpers that add a row from the addon's own code do not: the
+-- game's settings search reads every page, and a page written by an addon taints the search.
 --
--- Forever's Settings code keeps addons behind a taint barrier (Blizzard_SettingsInbound.lua):
--- categories and the registration of a row cross it. So the row goes in with
--- Settings.RegisterInitializer, never through a helper that adds it to the page from the addon's
--- own code: the game's settings search reads every page, and a page an addon wrote taints the
--- search (another Forever addon traced a blocked protected button to exactly that). Where the
--- client has CreateSecureDelegate, the row's description is also made through it.
---
--- To stay clear of taint the button only shows our own window, which stands above the Settings
--- window. The
--- Settings window is not closed from here: closing it runs Blizzard's code that commits settings
--- and saves key bindings, and that must not run from an addon's call. The player closes it, and
--- our window stays.
+-- The Settings window is not closed from here either: closing it commits settings and saves key bindings,
+-- which must not run from an addon's call. Our window stands above it instead.
 local _, ns = ...
 
 local L, ControlPanel = ns.L, ns.ControlPanel
 
---- Blizzard's `create(...)`, run in secure code where the client offers that:
---- CreateSecureDelegate(fn) returns such a caller. A client without it, or one whose caller
---- hands nothing back, gets the plain call. Returns what was made and whether it went through
---- the delegate.
+--- CreateSecureDelegate(fn) returns a caller that runs `fn` in secure code. Not every client has it.
+--- Returns what was made and whether it went through the delegate.
 local function make(create, ...)
     local delegate = ns.Global("CreateSecureDelegate")
     if type(delegate) == "function" then
@@ -49,7 +37,6 @@ local function build(api)
         -- the search words in the caller's own context.
         row, delegated = make(createButton, L.PAGE_LABEL, L.PAGE_BUTTON, open, L.PAGE_TIP, false)
     elseif type(createHeader) == "function" then
-        -- A client without that button gets a line saying how the window opens.
         row, delegated = make(createHeader, L.PAGE_NOTE)
     end
     if row then

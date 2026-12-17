@@ -1,15 +1,8 @@
--- The control panel: the addon's own window for its settings.
+-- Blizzard's Settings window closes the character pane, so a setting changed there cannot be watched taking
+-- effect. The settings have a window of their own for that reason.
 --
--- Blizzard's Settings window closes the character pane, so a setting changed there cannot be
--- watched taking effect. This window stands beside the character pane instead. It is built from
--- the client's own templates (the panel and inset of Blizzard's windows, the header bars of the
--- character pane's stats, Blizzard's check box art, slider and button), so it looks like part
--- of the game and follows whatever art the client has.
---
--- The addon never taints Blizzard's code, and that holds here too: every frame is our own. The
--- window is not handed to Blizzard's panel manager or put on its list of windows that Escape
--- closes (both mean writing to Blizzard's tables), so it closes with its own button, the minimap
--- button or `/jbcp`.
+-- The window is not handed to Blizzard's panel manager or put on the list of windows that Escape closes: both
+-- mean writing to Blizzard's tables, which taints the code that reads them.
 local _, ns = ...
 
 local L, Options = ns.L, ns.Options
@@ -21,13 +14,10 @@ ns.ControlPanel = ControlPanel
 -- under a nameless frame those names would land on UIParent's.
 local FRAME_NAME = "JustBetterCharacterPaneControlPanel"
 
--- Layout, in the window's own units.
 local WIDTH = 400
--- The template's title bar, and the strip below the inset that holds the Defaults button.
 local TITLE_HEIGHT, FOOTER_HEIGHT = 24, 34
--- The inset's distance from the window's left and right edge, and its content's from the inset.
 local INSET_LEFT, INSET_RIGHT, PADDING = 8, 6, 10
--- Blizzard's stats header bar is 40 high; a check box row, the slider's row.
+-- Blizzard's stats header bar is 40 high.
 local HEADER_HEIGHT, ROW_HEIGHT, SLIDER_ROW_HEIGHT = 40, 26, 34
 local SECTION_GAP = 6
 local CHECK_SIZE = 26
@@ -48,12 +38,10 @@ local function playSound(name)
     end
 end
 
---- A control's tooltip, to its right: its name and what it does.
 local function showTip(owner, title, text)
     ns.ShowTooltip(owner, "ANCHOR_RIGHT", title, text)
 end
 
---- A check box with its label, `width` wide in all: a click anywhere on it counts.
 local function newCheck(parent, control, size, width, font)
     local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonArtTemplate")
     check:SetSize(size, size)
@@ -81,7 +69,6 @@ local function newCheck(parent, control, size, width, font)
     return check
 end
 
---- A label with Blizzard's slider beside it. Returns nil on a client without that slider.
 local function newSlider(parent, control, width)
     local mixin = ns.Global("MinimalSliderWithSteppersMixin")
     if not (mixin and mixin.Label and mixin.Label.Right ~= nil and mixin.Event and mixin.Event.OnValueChanged) then
@@ -103,7 +90,6 @@ local function newSlider(parent, control, width)
     local slider = CreateFrame("Frame", nil, row, "MinimalSliderWithSteppersTemplate")
     slider:SetSize(SLIDER_WIDTH, SLIDER_ROW_HEIGHT - 4)
     slider:SetPoint("LEFT", row, "LEFT", 100, 0)
-    -- The number the slider is at, to its right.
     local formatters = {
         [mixin.Label.Right] = function(value)
             return tostring(math.floor(value + 0.5))
@@ -140,7 +126,6 @@ local function build()
         panel:SetTitle(L.ADDON_NAME)
     end
 
-    -- Dragged by any part of it that is not a control.
     panel:SetMovable(true)
     panel:EnableMouse(true)
     panel:RegisterForDrag("LeftButton")
@@ -168,7 +153,6 @@ local function build()
     local contentWidth = WIDTH - INSET_LEFT - INSET_RIGHT - 2 * PADDING
     local y = -SECTION_GAP -- the next thing's top edge, down from the inset's
     for _, section in ipairs(Options.sections) do
-        -- The header bar of the character pane's stats, as wide as the content.
         local header = CreateFrame("Frame", nil, inset, "CharacterStatFrameCategoryTemplate")
         header:SetPoint("TOPLEFT", inset, "TOPLEFT", PADDING, y)
         header:SetPoint("TOPRIGHT", inset, "TOPRIGHT", -PADDING, y)
@@ -231,8 +215,6 @@ local function build()
     ns.log:info("panel", "control panel built, %d controls", #refreshers)
 end
 
---- The window, built the first time it is wanted. nil when this client lacks a template it needs
---- (the error is in the log); the player is told once.
 local function window()
     if not frame and not failed then
         ns.Safe(build)
@@ -244,8 +226,6 @@ local function window()
     return frame
 end
 
---- Makes every control show its saved value: when the window opens, and when a setting changed
---- by another way (a slash command, the Defaults button).
 function ControlPanel.refresh()
     if frame and frame:IsShown() then
         for i = 1, #refreshers do

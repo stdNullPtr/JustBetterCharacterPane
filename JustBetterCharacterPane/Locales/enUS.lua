@@ -1,5 +1,3 @@
--- English text. Every string the player sees lives in a locale table, never in code.
--- A missing key falls back to the key itself, and tests/toc_locale_spec.lua fails the build for it.
 local _, ns = ...
 
 local L = setmetatable({}, {
@@ -15,7 +13,7 @@ L.ADDON_NAME = "JustBetter Character Pane"
 
 -- Shown next to a slot.
 L.NO_ENCHANT = "No enchant"
--- The label under the average item level, beside the first trinket.
+-- The label under the average item level on the inspect window.
 L.ITEM_LEVEL = "Item level"
 L.ENCHANTED = "Enchanted"
 
@@ -37,7 +35,7 @@ L.HELP_OPTIONS = "/jbcp - open or close the control panel"
 L.HELP_HELP = "/jbcp help - list the commands"
 L.PANEL_FAILED = "the control panel could not be built on this client. /jbcp log shows why."
 
--- The control panel. Every change shows at once.
+-- The control panel.
 L.OPT_HEADER_LEVEL = "Item level"
 L.OPT_ITEM_LEVEL = "Show item levels"
 L.OPT_ITEM_LEVEL_TIP = "Shows each item's level inside its slot, on the character pane and the inspect window."

@@ -1,0 +1,10 @@
+# Keeps the GitHub Actions used by the workflows current. Each action is pinned to a commit;
+# Dependabot opens a pull request when a newer release exists, and the checks run on it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
