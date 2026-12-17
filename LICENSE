@@ -19,6 +19,9 @@ Without prior written permission from the copyright holder you may not:
 Viewing this repository and forking it on GitHub as far as GitHub's Terms of Service require
 of every public repository does not extend any of the permissions above.
 
+The gear score formula in JustBetterCharacterPane/GearScore.lua comes from TacoTip and is covered by
+the MIT License in JustBetterCharacterPane/LICENSE-TacoTip.txt.
+
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
 BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
 NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR

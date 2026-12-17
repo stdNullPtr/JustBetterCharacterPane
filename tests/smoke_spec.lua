@@ -71,6 +71,7 @@ end)
 
 t.test("the character pane shows the average in an Item Level section of the stats list", function()
     local game = dressedGame()
+    game.env.JustBetterCharacterPaneDB = { settings = { showGearScore = false } }
     game.averages.player = 61.34
     game.load()
     game.window("Character"):Show()
@@ -101,6 +102,7 @@ end)
 
 t.test("without an average from the game the worn items are averaged, the ranged slot left out", function()
     local game = dressedGame()
+    game.env.JustBetterCharacterPaneDB = { settings = { showGearScore = false } }
     local ns = game.load()
     game.window("Character"):Show()
     -- Head 62, neck 60, ring 60, main hand 47, off hand 60; the libram (55) does not count.
@@ -127,6 +129,7 @@ end)
 -- The section is shown at every level, also where the game's number is still small.
 t.test("a new character has the section too, with the game's number however small", function()
     local game = dressedGame()
+    game.env.JustBetterCharacterPaneDB = { settings = { showGearScore = false } }
     game.levels.player = 2
     game.averages.player = 0.3
     game.load()
@@ -156,9 +159,9 @@ t.test("the scroll bar spans the box from the section's top, not from the list's
     noErrors(game)
 end)
 
-t.test("with the average switched off at start-up the stats list is left alone", function()
+t.test("with the average and the gear score switched off at start-up the stats list is left alone", function()
     local game = dressedGame()
-    game.env.JustBetterCharacterPaneDB = { settings = { showAverage = false } }
+    game.env.JustBetterCharacterPaneDB = { settings = { showAverage = false, showGearScore = false } }
     game.load()
     game.window("Character"):Show()
     t.equal(game.section(), nil, "no section")
@@ -175,11 +178,12 @@ t.test("a client without that stats list gets the badge on the character pane", 
     game.window("Character")
     game.load()
     game.window("Character"):Show()
-    t.equal(game.summary("Character").text, "61.3", "badge")
+    t.equal(game.summary("Character").average, "ilvl: 61.3", "item level")
+    t.equal(game.summary("Character").score, "GS: 61", "gear score")
     noErrors(game)
 end)
 
-t.test("the inspect window shows the average as a badge towards the model's lower right corner", function()
+t.test("the inspect window shows item level and gear score towards the model's lower right corner", function()
     local game = dressedGame()
     game.load()
     local host = game.window("Inspect")
@@ -192,16 +196,56 @@ t.test("the inspect window shows the average as a badge towards the model's lowe
     host:Show()
 
     local badge = game.summary("Inspect")
-    t.equal(badge.text, "41.3", "figure")
-    t.equal(badge.label, "Item level", "label")
+    t.equal(badge.average, "ilvl: 41.3", "item level")
+    t.equal(badge.score, "GS: 70", "gear score of an epic chest at level 62")
+    t.equal(badge.raw[2]:match("^GS: |cff") ~= nil, true, "only the figure is coloured")
     t.equal(badge.labelColor[1], badge.labelColor[2], "the label is grey")
     -- Right-aligned 14 left of the slots, around the gap between the two trinkets.
-    t.equal(badge.point[1], "BOTTOMRIGHT", "the figure's point")
-    t.equal(badge.point[2], game.env.InspectTrinket1Slot, "hung from the second trinket")
-    t.equal(badge.point[3], "TOPLEFT", "the slot's point")
-    t.equal(badge.point[4], -14, "a little left of the slots")
-    t.equal(badge.labelPoint[1], "TOPRIGHT", "the label's point")
-    t.equal(badge.labelPoint[4], -14, "label under the figure")
+    t.equal(badge.averagePoint[1], "BOTTOMRIGHT", "the upper line's point")
+    t.equal(badge.averagePoint[2], game.env.InspectTrinket1Slot, "hung from the second trinket")
+    t.equal(badge.averagePoint[3], "TOPLEFT", "the slot's point")
+    t.equal(badge.averagePoint[4], -14, "a little left of the slots")
+    t.equal(badge.scorePoint[1], "TOPRIGHT", "the lower line's point")
+    t.equal(badge.scorePoint[4], -14, "right under the upper one")
+    noErrors(game)
+end)
+
+t.test("the gear score has a section of its own below the item level", function()
+    local game = dressedGame()
+    game.averages.player = 61.34
+    local ns = game.load()
+    game.window("Character"):Show()
+    local level, score = game.section(), game.section("Gear Score")
+    -- Every item of the stand-in counts as a chest piece: 70 + 61 + 61 + 47 + 61 + 56.
+    t.equal(score.value, "356", "value")
+    t.equal(score.bottom, 0, "directly above the list")
+    t.equal(level.bottom, 69, "with the item level above it")
+    t.equal(score.listTop, -146, "the list makes room for both")
+
+    game.wheel(score.catcher, -1)
+    game.wheel(score.catcher, -1)
+    game.wheel(score.catcher, -1)
+    t.equal(game.section().listTop, -8, "three notches slide both out of view")
+
+    ns.db.settings.showAverage = false
+    ns.RefreshAll()
+    t.equal(game.section().shown, false, "item level switched off")
+    t.equal(game.section("Gear Score").listTop, -77, "only the gear score's room is taken")
+
+    ns.db.settings.showAverage, ns.db.settings.showGearScore = true, false
+    ns.RefreshAll()
+    t.equal(game.section("Gear Score").shown, false, "gear score switched off")
+    t.equal(game.section().bottom, 0, "the item level moves down to the list")
+    noErrors(game)
+end)
+
+t.test("the gear score follows a change of gear", function()
+    local game = dressedGame()
+    game.load()
+    game.window("Character"):Show()
+    game.worn.player[HEAD] = nil
+    game.env.PaperDollItemSlotButton_Update(game.env.CharacterHeadSlot)
+    t.equal(game.section("Gear Score").value, "286", "70 less without the epic")
     noErrors(game)
 end)
 
@@ -209,6 +253,7 @@ end)
 -- when it is fully in view.
 t.test("the wheel slides the item level section out before the list scrolls, and back in", function()
     local game = dressedGame()
+    game.env.JustBetterCharacterPaneDB = { settings = { showGearScore = false } }
     game.load()
     game.window("Character"):Show()
     local list = game.env.CharacterStatsPaneScrollBox.ScrollBox
@@ -234,6 +279,7 @@ end)
 
 t.test("the section stays out of view while the list is scrolled and returns at the top", function()
     local game = dressedGame()
+    game.env.JustBetterCharacterPaneDB = { settings = { showGearScore = false } }
     game.load()
     game.window("Character"):Show()
     local list = game.env.CharacterStatsPaneScrollBox.ScrollBox

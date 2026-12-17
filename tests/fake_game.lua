@@ -319,12 +319,20 @@ end
 return function()
     local game = {
         SECRET = {}, -- stands for a value the game hides from addons
-        items = {}, -- item id -> { level, quality, classID, subClassID, cached, name }
+        -- item id -> { level, quality, classID, subClassID, cached, name, linkless }; a linkless item has an id and
+        -- no link yet
+        items = {},
         enchants = {}, -- enchant id -> { text, marked }: marked lines carry the enchant line type
         worn = {}, -- unit -> slot id -> item string
         averages = {}, -- unit -> the game's own average item level; none means the game says 0
         missingTemplates = {}, -- template name -> true: this client does not have it
         levels = { player = 60 },
+        classes = { player = "PALADIN" },
+        guids = { player = "Player-1-0001" }, -- unit -> GUID
+        now = 100, -- GetTime's clock
+        inspects = {}, -- the GUIDs asked for with NotifyInspect
+        unreachable = {}, -- unit -> true: CanInspect says no
+        combat = false,
         loaded = {},
         locale = "enUS",
         version = "0.1.0-dev",
@@ -381,6 +389,7 @@ return function()
         ItemClass = { Weapon = 2, Armor = 4 },
         ItemWeaponSubclass = { Bows = 2, Guns = 3, Crossbow = 18, Fishingpole = 20 },
         TooltipDataLineType = { ItemEnchantmentPermanent = 15 },
+        TooltipDataType = { Unit = 2 },
     }
 
     local clock = 1000
@@ -399,6 +408,39 @@ return function()
     end
     env.UnitLevel = function(unit)
         return game.levels[unit]
+    end
+    env.UnitClassBase = function(unit)
+        return game.classes[unit] or "WARRIOR"
+    end
+    env.UnitGUID = function(unit)
+        return game.guids[unit]
+    end
+    env.UnitTokenFromGUID = function(guid)
+        for unit, unitGuid in pairs(game.guids) do
+            if unitGuid == guid then
+                return unit
+            end
+        end
+    end
+    env.C_PlayerInfo = {
+        GUIDIsPlayer = function(guid)
+            return guid:find("^Player%-") ~= nil
+        end,
+    }
+    env.GetTime = function()
+        return game.now
+    end
+    env.debugprofilestop = function()
+        return game.now * 1000
+    end
+    env.InCombatLockdown = function()
+        return game.combat
+    end
+    env.CanInspect = function(unit)
+        return game.guids[unit] ~= nil and not game.unreachable[unit]
+    end
+    env.NotifyInspect = function(unit)
+        game.inspects[#game.inspects + 1] = game.guids[unit]
     end
     env.GetAverageItemLevel = function()
         local average = game.averages.player or 0
@@ -541,7 +583,34 @@ return function()
         Hide = function()
             game.tooltip.shown = false
         end,
+        IsShown = function()
+            return game.tooltip.shown
+        end,
+        GetPrimaryTooltipData = function()
+            return game.tooltip.data
+        end,
     }
+
+    local tooltipCalls = {}
+    env.TooltipDataProcessor = {
+        AddTooltipPostCall = function(tooltipType, callback)
+            assert(tooltipType == env.Enum.TooltipDataType.Unit, "only unit tooltips are expected")
+            tooltipCalls[#tooltipCalls + 1] = callback
+        end,
+    }
+
+    --- The mouse moves onto a unit, or off every unit with nil: the game builds the tooltip anew, then tells the
+    --- addons. Returns the lines the addon added.
+    function game.pointAt(guid)
+        game.guids.mouseover = guid
+        game.tooltip = { shown = guid ~= nil, lines = {}, data = guid and { type = 2, guid = guid } }
+        if guid then
+            for _, callback in ipairs(tooltipCalls) do
+                callback(env.GameTooltip, game.tooltip.data)
+            end
+        end
+        return game.tooltip.lines
+    end
 
     game.sounds = {}
     env.SOUNDKIT = {
@@ -701,7 +770,15 @@ return function()
     end
 
     env.GetInventoryItemLink = function(unit, slotId)
-        return game.worn[unit] and game.worn[unit][slotId]
+        local link = game.worn[unit] and game.worn[unit][slotId]
+        if link and link ~= game.SECRET and game.items[idsOf(link)].linkless then
+            return nil
+        end
+        return link
+    end
+    env.GetInventoryItemID = function(unit, slotId)
+        local link = game.worn[unit] and game.worn[unit][slotId]
+        return link and (link == game.SECRET and link or (idsOf(link)))
     end
     env.GetInventoryItemQuality = function(unit, slotId)
         local link = env.GetInventoryItemLink(unit, slotId)
@@ -719,7 +796,7 @@ return function()
         end,
         GetItemInfoInstant = function(itemId)
             local item = game.items[itemId]
-            return itemId, "", "", "", 0, item.classID, item.subClassID
+            return itemId, "", "", item.equipLoc, 0, item.classID, item.subClassID
         end,
         GetItemQualityColor = function(quality)
             return quality / 10, 0.5, 0.5, "ff808080"
@@ -743,7 +820,15 @@ return function()
     }
 
     function game.item(itemId, fields)
-        local item = { level = 60, quality = 3, classID = 4, subClassID = 4, cached = true, name = "Item " .. itemId }
+        local item = {
+            level = 60,
+            quality = 3,
+            classID = 4,
+            subClassID = 4,
+            equipLoc = "INVTYPE_CHEST",
+            cached = true,
+            name = "Item " .. itemId,
+        }
         for key, value in pairs(fields or {}) do
             item[key] = value
         end
@@ -790,34 +875,41 @@ return function()
         return host
     end
 
-    --- The addon's Item Level section in the character pane's stats box: { title, value, color },
-    --- or nil when there is none.
-    function game.section()
+    --- One of the addon's sections in the character pane's stats box, the item level's unless another title is
+    --- given: { title, value, color, shown, bottom }, or nil when the addon made none. `bottom` is how far the
+    --- section stands above the list.
+    function game.section(title)
+        title = title or "Item Level"
         local box = env.CharacterStatsPaneScrollBox
         if not box then
             return nil
         end
-        -- The addon's frames in the box: one holding header and value row, one taking the wheel.
-        local title, value, catcher
+        local catcher, section
         for _, child in ipairs(box.children) do
             if child ~= box.ScrollBox then
                 if child.scripts.OnMouseWheel then
                     catcher = child
                 end
-                for _, part in ipairs(child.children) do
-                    if part.Title then
-                        title = part.Title.text
-                    elseif part.fontStrings and part.fontStrings[1] then
-                        value = part.fontStrings[1]
+                for _, block in ipairs(child.children) do
+                    if block.value and block.children[1].Title.text == title then
+                        section = block
                     end
                 end
             end
         end
-        if not title or not value then
+        if not section then
             return nil
         end
         local _, _, _, _, listTop = box.ScrollBox:GetPoint(1)
-        return { title = title, value = value.text, color = value.color, catcher = catcher, listTop = listTop }
+        return {
+            title = title,
+            value = section.value.text,
+            color = section.value.color,
+            shown = section.shown,
+            bottom = section.points[1] and section.points[1][5],
+            catcher = catcher,
+            listTop = listTop,
+        }
     end
 
     --- Turns the mouse wheel over a frame: the frame's own handler, then the hooks on it.
@@ -894,28 +986,28 @@ return function()
         }
     end
 
-    --- The addon's average item level of a window: the figure's { text, color, point }, the
-    --- label's text, colour and point, and the frame the addon put them in.
+    --- The addon's two lines beside the trinkets of a window: { average, score } texts without their colour codes,
+    --- `raw` with them, and where the two lines are anchored.
     function game.summary(prefix)
         local slot = assert(env[prefix .. "Trinket1Slot"], "no second trinket for " .. prefix)
-        -- Figure and label are anchored to the second trinket, in a frame the addon added to the
-        -- frame that holds the slots.
-        local host = slot.parent
-        for _, child in ipairs(host.children) do
-            local figure, label = child.fontStrings[1], child.fontStrings[2]
-            if figure and label and figure.points[1] and figure.points[1][2] == slot then
+        for _, child in ipairs(slot.parent.children) do
+            local average, score = child.fontStrings[1], child.fontStrings[2]
+            if average and score and average.points[1] and average.points[1][2] == slot then
                 return {
-                    text = figure.text,
-                    color = figure.color,
-                    point = figure.points[1],
-                    label = label.text,
-                    labelColor = label.color,
-                    labelPoint = label.points[1],
-                    parent = host,
+                    average = game.plain(average.text),
+                    score = game.plain(score.text),
+                    raw = { average.text, score.text },
+                    labelColor = average.color,
+                    averagePoint = average.points[1],
+                    scorePoint = score.points[1],
                 }
             end
         end
         return nil
+    end
+
+    function game.plain(text)
+        return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
     end
 
     function game.logged(level)

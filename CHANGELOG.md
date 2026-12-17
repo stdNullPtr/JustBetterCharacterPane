@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-Nothing yet.
+- Gear Score: a section below "Item Level" on the character pane and a line beside the trinkets on the inspect window. It uses the same
+  formula and colour steps as TacoTip.
+- Item level and gear score in the tooltip of a player the mouse rests on.
+- The inspect window shows both figures in one size, as "ilvl:" and "GS:".
+- Settings to switch off the gear score and the tooltip line.
 
 ## 0.1.3 (2026-12-08)
 

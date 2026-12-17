@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local L, Gear, Rules, LevelColor, Average = ns.L, ns.Gear, ns.Rules, ns.LevelColor, ns.Average
+local L, Gear, Rules, LevelColor, GearScore, Average = ns.L, ns.Gear, ns.Rules, ns.LevelColor, ns.GearScore, ns.Average
 
 -- Where the enchant text sits relative to its slot. Both windows have the same arrangement: a
 -- column of slots on each side of the model with room towards the middle, and the weapons in a
@@ -79,6 +79,7 @@ local function newPane(name, prefix, layout, getUnit)
         unit = getUnit,
         widgets = {},
         byButton = {},
+        bySlot = {}, -- slot id -> widget, which carries what the gear score needs of the item
         retries = 0,
     }
 end
@@ -213,12 +214,18 @@ end
 
 local maxLevel
 local info = {} -- reused for every read
--- The five colours an item level blends through, worst to best: the client's own quality colours,
+-- The colours of the figures, worst to best: the client's own quality colours,
 -- which follow what the player set up in the game's options.
 local palette = LevelColor.STANDARD
 
 function ns.ColorForLead(lead)
     return LevelColor.blend(lead, palette)
+end
+
+function ns.ColorForScore(score)
+    local step = GearScore.step(score)
+    local color = palette[step] or GearScore.TOP_COLORS[step]
+    return color[1], color[2], color[3]
 end
 
 local function flagsMissing(unitLevel, settings)
@@ -267,7 +274,7 @@ local function show(pane, widget, force)
         clear(widget)
         return
     end
-    widget.itemLevel = info.itemLevel
+    widget.itemLevel, widget.quality, widget.equipLoc = info.itemLevel, info.quality, info.equipLoc
 
     local settings = ns.db.settings
     local unitLevel = Gear.unitLevel(unit)
@@ -377,7 +384,7 @@ end
 
 --- @param hostName string The frame that holds the slots; its OnShow means "window opened"
 --- @param updateName string Blizzard's global function that redraws one slot button
---- @param inStats boolean The window has Blizzard's stats list, which takes the average item level
+--- @param inStats boolean The window has Blizzard's stats list, which takes the average and the gear score
 local function setUp(pane, hostName, updateName, inStats)
     local host = ns.Global(hostName)
     if not host then
@@ -392,6 +399,7 @@ local function setUp(pane, hostName, updateName, inStats)
             local widget = createWidget(pane, button, spec)
             pane.widgets[#pane.widgets + 1] = widget
             pane.byButton[button] = widget
+            pane.bySlot[widget.slotId] = widget
         end
     end
     pane.host = host
@@ -431,9 +439,10 @@ ns.modules[#ns.modules + 1] = function()
     maxLevel = GetMaxLevelForPlayerExpansion()
     ns.log:info("pane", "level cap %s", tostring(maxLevel))
 
-    -- Qualities 0 to 4 are poor, common, uncommon, rare and epic in every version of the game.
+    -- Qualities 0 to 5 are poor, common, uncommon, rare, epic and legendary in every version of the game. An item
+    -- level blends through the first five, a gear score uses all six.
     local ownPalette = {}
-    for quality = 0, #LevelColor.LEADS - 1 do
+    for quality = 0, #LevelColor.LEADS do
         local red, green, blue = C_Item.GetItemQualityColor(quality)
         if not (red and green and blue) then
             ownPalette = nil

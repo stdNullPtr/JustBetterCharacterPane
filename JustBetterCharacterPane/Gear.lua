@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local ItemLink, EnchantText = ns.ItemLink, ns.EnchantText
+local ItemLink, EnchantText, Rules = ns.ItemLink, ns.EnchantText, ns.Rules
 
 local Gear = {}
 ns.Gear = Gear
@@ -25,6 +25,7 @@ local function visible(value)
     end
     return value
 end
+Gear.visible = visible
 
 --- @param hyperlink string An item link or item string
 function Gear.tooltipLines(hyperlink)
@@ -76,6 +77,48 @@ function Gear.link(unit, slotId)
     return visible(GetInventoryItemLink(unit, slotId))
 end
 
+--- @return boolean cached false while the game has not delivered the item's data; it has been asked for
+local function readItem(unit, slotId, itemId, itemString, out)
+    local cached = C_Item.IsItemDataCachedByID(itemId)
+    if not cached then
+        C_Item.RequestLoadItemDataByID(itemId)
+    end
+    -- The item string holds every field of the link (bonus ids, level), so it names the same item.
+    out.itemLevel = visible(C_Item.GetDetailedItemLevelInfo(itemString))
+    out.quality = visible(GetInventoryItemQuality(unit, slotId))
+    local _, _, _, equipLoc, _, classID, subClassID = C_Item.GetItemInfoInstant(itemId)
+    out.equipLoc, out.classID, out.subClassID = equipLoc, classID, subClassID
+    return cached
+end
+
+--- What a gear score needs of everything a unit wears.
+--- @return table items Slot id -> { link, itemLevel, quality, equipLoc }
+--- @return table? pending Item id -> true for the items whose link or data is on its way
+function Gear.worn(unit)
+    local items, pending = {}, nil
+    for slotId in pairs(Rules.kindOfSlot) do
+        local link = Gear.link(unit, slotId)
+        local itemId, _, itemString = ItemLink.parse(link)
+        if itemId and itemString then
+            local item = { link = link }
+            if not readItem(unit, slotId, itemId, itemString, item) then
+                pending = pending or {}
+                pending[itemId] = true
+            end
+            items[slotId] = item
+        else
+            -- Right after an inspect an item can have its id and no link yet. Without this the slot looks empty.
+            itemId = visible(GetInventoryItemID(unit, slotId))
+            if itemId then
+                C_Item.RequestLoadItemDataByID(itemId)
+                pending = pending or {}
+                pending[itemId] = true
+            end
+        end
+    end
+    return items, pending
+end
+
 --- `out.pending` is true while the game has not delivered all the item's data yet.
 --- @return boolean hasItem false for an empty slot
 function Gear.read(unit, slotId, out)
@@ -86,19 +129,11 @@ function Gear.read(unit, slotId, out)
     end
     out.link, out.itemId, out.enchantId = link, itemId, enchantId
 
-    local cached = C_Item.IsItemDataCachedByID(itemId)
-    if not cached then
-        C_Item.RequestLoadItemDataByID(itemId)
-    end
+    local cached = readItem(unit, slotId, itemId, itemString, out)
     out.pending = not cached
-    -- The item string holds every field of the link (bonus ids, level), so it names the same item.
-    out.itemLevel = visible(C_Item.GetDetailedItemLevelInfo(itemString))
-    out.quality = visible(GetInventoryItemQuality(unit, slotId))
-
-    local _, _, _, _, _, classID, subClassID = C_Item.GetItemInfoInstant(itemId)
-    local isWeapon = classID == Enum.ItemClass.Weapon
-    out.takesScope = isWeapon and scoped[subClassID] == true
-    out.isFishingPole = isWeapon and subClassID == Enum.ItemWeaponSubclass.Fishingpole
+    local isWeapon = out.classID == Enum.ItemClass.Weapon
+    out.takesScope = isWeapon and scoped[out.subClassID] == true
+    out.isFishingPole = isWeapon and out.subClassID == Enum.ItemWeaponSubclass.Fishingpole
 
     out.enchantShort, out.enchantRaw = nil, nil
     if enchantId then
@@ -131,6 +166,14 @@ end
 
 function Gear.unitLevel(unit)
     return visible(UnitLevel(unit))
+end
+
+function Gear.isHunter(unit)
+    return visible(UnitClassBase(unit)) == "HUNTER"
+end
+
+function Gear.guid(unit)
+    return visible(UnitGUID(unit))
 end
 
 ns.modules[#ns.modules + 1] = function()
