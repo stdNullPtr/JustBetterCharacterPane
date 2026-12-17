@@ -333,14 +333,9 @@ local function updateScore(pane, unit)
     local score = unit and ns.db.settings.showGearScore and GearScore.total(pane.bySlot, Gear.isHunter(unit))
     if not score then
         pane.setScore(nil, 1, 1, 1)
-        pane.scoreShown = nil
         return
     end
     pane.setScore(tostring(score), ns.ColorForScore(score))
-    if ns.isDevBuild and pane.scoreShown ~= score then
-        ns.log:info("average", "%s: gear score %d", pane.name, score)
-    end
-    pane.scoreShown = score
 end
 
 function Average.update(pane)

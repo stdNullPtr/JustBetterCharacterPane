@@ -217,10 +217,21 @@ local function onUnitTooltip(tooltip, data)
     end
 end
 
+-- UnitTokenFromGUID alone is not enough: it has no answer for some players the mouse is on or who are in the group.
+local function unitOf(guid)
+    for _, unit in ipairs({ "mouseover", "target" }) do
+        if Gear.guid(unit) == guid then
+            return unit
+        end
+    end
+    return Gear.visible(UnitTokenFromGUID(guid))
+end
+
 local function onGearArrived(guid, isRetry)
-    local unit = Gear.visible(UnitTokenFromGUID(guid))
+    local unit = unitOf(guid)
     if not unit then
         note(guid, "the gear arrived, but no unit stands for the player any more")
+        askedGuid = nil -- the answer is lost: the player may be asked for again at once
         return
     end
     local entry = read(guid, unit, isRetry)
@@ -255,13 +266,6 @@ ns.modules[#ns.modules + 1] = function()
         local guid = Gear.visible(inspected)
         if guid and guid == askedGuid then
             ns.Safe(onGearArrived, guid, false)
-        end
-    end)
-
-    -- Items that were not there yet with INSPECT_READY; Blizzard's inspect window fills its slots on this too.
-    ns.On("UNIT_INVENTORY_CHANGED", function(unit)
-        if askedGuid and Gear.guid(unit) == askedGuid then
-            ns.Safe(onGearArrived, askedGuid, false)
         end
     end)
 
