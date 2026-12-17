@@ -173,6 +173,37 @@ t.test("items that still have to load are waited for, once", function()
     noErrors(game)
 end)
 
+t.test("a worn item that has no link yet does not pass for an empty slot", function()
+    local game = start()
+    game.item(500, { cached = false, linkless = true, quality = 4 })
+    game.wear("mouseover", 1, 500)
+    game.pointAt(ANNA)
+    wait(game, 0.3)
+    game.fire("INSPECT_READY", ANNA)
+    t.equal(lines(game), "", "no line for half the gear")
+    t.equal(game.requested[500], true, "the item was requested")
+    game.items[500].cached, game.items[500].linkless = true, false
+    game.fire("ITEM_DATA_LOAD_RESULT", 500, true)
+    t.equal(lines(game), "ilvl: 57.0  GS: 138", "the line for all of it")
+    noErrors(game)
+end)
+
+t.test("gear that arrives after the answer is read when the game announces it", function()
+    local game = start()
+    local gear = game.worn.mouseover
+    game.worn.mouseover = nil
+    game.pointAt(ANNA)
+    wait(game, 0.3)
+    game.fire("INSPECT_READY", ANNA)
+    t.equal(lines(game), "", "nothing arrived yet")
+    game.worn.mouseover = gear
+    game.fire("UNIT_INVENTORY_CHANGED", "player")
+    t.equal(lines(game), "", "someone else's gear")
+    game.fire("UNIT_INVENTORY_CHANGED", "mouseover")
+    t.equal(lines(game), "ilvl: 57.0  GS: 70", "the line")
+    noErrors(game)
+end)
+
 t.test("old gear is shown and asked for again", function()
     local game = start()
     game.pointAt(ANNA)

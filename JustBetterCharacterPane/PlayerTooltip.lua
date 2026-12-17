@@ -40,6 +40,17 @@ local function countOf(items)
     return count
 end
 
+--- The sixteen slots the game's own average counts, an empty one as zero.
+local function averageOf(items)
+    local sum = 0
+    for slotId, item in pairs(items) do
+        if slotId ~= 18 then
+            sum = sum + (item.itemLevel or 0)
+        end
+    end
+    return sum / 16
+end
+
 local function remember(guid, entry)
     if not known[guid] then
         if knownCount >= MAX_KNOWN then
@@ -85,9 +96,10 @@ local function read(guid, unit, isRetry)
     if started then
         note(
             guid,
-            "level %s, average %s, gear score %s, in %.2f ms",
+            "level %s, average %s (the items read average %.1f), gear score %s, in %.2f ms",
             tostring(entry.unitLevel),
             tostring(entry.average),
+            averageOf(items),
             tostring(entry.score),
             debugprofilestop() - started
         )
@@ -243,6 +255,13 @@ ns.modules[#ns.modules + 1] = function()
         local guid = Gear.visible(inspected)
         if guid and guid == askedGuid then
             ns.Safe(onGearArrived, guid, false)
+        end
+    end)
+
+    -- Items that were not there yet with INSPECT_READY; Blizzard's inspect window fills its slots on this too.
+    ns.On("UNIT_INVENTORY_CHANGED", function(unit)
+        if askedGuid and Gear.guid(unit) == askedGuid then
+            ns.Safe(onGearArrived, askedGuid, false)
         end
     end)
 

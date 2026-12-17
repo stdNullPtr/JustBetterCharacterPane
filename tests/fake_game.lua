@@ -319,7 +319,9 @@ end
 return function()
     local game = {
         SECRET = {}, -- stands for a value the game hides from addons
-        items = {}, -- item id -> { level, quality, classID, subClassID, cached, name }
+        -- item id -> { level, quality, classID, subClassID, cached, name, linkless }; a linkless item has an id and
+        -- no link yet
+        items = {},
         enchants = {}, -- enchant id -> { text, marked }: marked lines carry the enchant line type
         worn = {}, -- unit -> slot id -> item string
         averages = {}, -- unit -> the game's own average item level; none means the game says 0
@@ -768,7 +770,15 @@ return function()
     end
 
     env.GetInventoryItemLink = function(unit, slotId)
-        return game.worn[unit] and game.worn[unit][slotId]
+        local link = game.worn[unit] and game.worn[unit][slotId]
+        if link and link ~= game.SECRET and game.items[idsOf(link)].linkless then
+            return nil
+        end
+        return link
+    end
+    env.GetInventoryItemID = function(unit, slotId)
+        local link = game.worn[unit] and game.worn[unit][slotId]
+        return link and (link == game.SECRET and link or (idsOf(link)))
     end
     env.GetInventoryItemQuality = function(unit, slotId)
         local link = env.GetInventoryItemLink(unit, slotId)

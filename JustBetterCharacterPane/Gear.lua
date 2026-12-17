@@ -93,7 +93,7 @@ end
 
 --- What a gear score needs of everything a unit wears.
 --- @return table items Slot id -> { link, itemLevel, quality, equipLoc }
---- @return table? pending Item id -> true for the items whose data is on its way
+--- @return table? pending Item id -> true for the items whose link or data is on its way
 function Gear.worn(unit)
     local items, pending = {}, nil
     for slotId in pairs(Rules.kindOfSlot) do
@@ -106,6 +106,14 @@ function Gear.worn(unit)
                 pending[itemId] = true
             end
             items[slotId] = item
+        else
+            -- Right after an inspect an item can have its id and no link yet. Without this the slot looks empty.
+            itemId = visible(GetInventoryItemID(unit, slotId))
+            if itemId then
+                C_Item.RequestLoadItemDataByID(itemId)
+                pending = pending or {}
+                pending[itemId] = true
+            end
         end
     end
     return items, pending
