@@ -24,6 +24,12 @@ LevelColor.STANDARD = {
     { 0.64, 0.21, 0.93 },
 }
 
+--- @param text string
+--- @return string text Wrapped in the game's colour code
+function LevelColor.wrap(text, red, green, blue)
+    return ("|cff%02x%02x%02x%s|r"):format(red * 255 + 0.5, green * 255 + 0.5, blue * 255 + 0.5, text)
+end
+
 --- @param lead number Item level minus character level
 --- @param palette table[] Five colours { red, green, blue }, worst to best
 --- @return number red

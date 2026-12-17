@@ -31,6 +31,8 @@ t.test("the control panel lists every setting under three headers", function()
             "[x] Show item levels",
             "[ ] Colour by quality",
             "[x] Average",
+            "[x] Gear Score",
+            "[x] Player tooltips",
             "[Enchants]",
             "[x] Show enchants",
             "[x] Mark missing enchants",
@@ -181,7 +183,7 @@ t.test("the colour switch and /jbcp color are one setting, and the open window f
     noErrors(game)
 end)
 
-t.test("the text size slider resizes the slots' text and the inspect window's badge", function()
+t.test("the text size slider resizes the slots' text and the inspect window's two lines", function()
     local game, ns = gameWithPanel()
     local host = game.window("Inspect")
     game.env.InspectFrame.unit = "target"
@@ -207,20 +209,21 @@ t.test("the text size slider resizes the slots' text and the inspect window's ba
             badge.fontStrings[2].font[2],
         }, " ")
     end
-    t.equal(sizes(), "11 10 14 10", "item level, enchant, badge figure, badge label")
+    t.equal(sizes(), "11 10 12 12", "item level, enchant, the two lines beside the trinkets")
     game.choose("Text size", 13)
-    t.equal(sizes(), "14 13 17 13", "after the slider")
+    t.equal(sizes(), "14 13 15 15", "after the slider")
     t.equal(ns.db.settings.fontSize, 13, "saved")
     -- A slider hands over whatever it is at; only whole sizes are kept.
     game.choose("Text size", 11.6)
     t.equal(ns.db.settings.fontSize, 12, "a whole size")
-    t.equal(game.panelRows()[10], "Text size: 12", "the number beside the slider")
+    t.equal(game.panelRows()[12], "Text size: 12", "the number beside the slider")
     noErrors(game)
 end)
 
 t.test("the average's switch takes the section away and brings it back", function()
     local game = gameWithPanel(function(fresh)
         fresh.averages.player = 58.5
+        fresh.env.JustBetterCharacterPaneDB = { settings = { showGearScore = false } }
     end)
     t.equal(game.section().value, "58.5", "the section, before")
     t.equal(game.section().listTop, -77, "the list starts below the section")
@@ -237,7 +240,7 @@ end)
 t.test("an average switched off at start-up gets its section when it is switched on", function()
     local game = gameWithPanel(function(fresh)
         fresh.averages.player = 58.5
-        fresh.env.JustBetterCharacterPaneDB = { settings = { showAverage = false } }
+        fresh.env.JustBetterCharacterPaneDB = { settings = { showAverage = false, showGearScore = false } }
     end)
     t.equal(game.section(), nil, "no section at first")
     t.equal(game.control("Average"):GetChecked(), false, "the switch shows it is off")

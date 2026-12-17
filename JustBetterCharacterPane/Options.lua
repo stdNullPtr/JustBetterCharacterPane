@@ -67,7 +67,11 @@ local function build()
             title = L.OPT_HEADER_LEVEL,
             rows = {
                 { toggle("showItemLevel", L.OPT_ITEM_LEVEL, L.OPT_ITEM_LEVEL_TIP), colorByQuality },
-                { toggle("showAverage", L.OPT_AVERAGE, L.OPT_AVERAGE_TIP) },
+                {
+                    toggle("showAverage", L.OPT_AVERAGE, L.OPT_AVERAGE_TIP),
+                    toggle("showGearScore", L.OPT_GEAR_SCORE, L.OPT_GEAR_SCORE_TIP),
+                },
+                { toggle("showTooltip", L.OPT_TOOLTIP, L.OPT_TOOLTIP_TIP) },
             },
         },
         {

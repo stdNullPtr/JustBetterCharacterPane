@@ -56,3 +56,8 @@ t.test("the anchors rise and there is a standard colour for each", function()
         t.equal(LevelColor.LEADS[index] > LevelColor.LEADS[index - 1], true, "anchor " .. index)
     end
 end)
+
+t.test("text is wrapped in the game's colour code", function()
+    t.equal(load().wrap("60.5", 0, 0.44, 0.87), "|cff0070de60.5|r")
+    t.equal(load().wrap("GS", 1, 1, 1), "|cffffffffGS|r")
+end)
