@@ -214,7 +214,7 @@ end
 
 local maxLevel
 local info = {} -- reused for every read
--- The five colours an item level blends through, worst to best: the client's own quality colours,
+-- The colours of the figures, worst to best: the client's own quality colours,
 -- which follow what the player set up in the game's options.
 local palette = LevelColor.STANDARD
 
@@ -224,7 +224,7 @@ end
 
 function ns.ColorForScore(score)
     local step = GearScore.step(score)
-    local color = palette[step] or GearScore.TOP_COLORS[step - #palette]
+    local color = palette[step] or GearScore.TOP_COLORS[step]
     return color[1], color[2], color[3]
 end
 
@@ -439,9 +439,10 @@ ns.modules[#ns.modules + 1] = function()
     maxLevel = GetMaxLevelForPlayerExpansion()
     ns.log:info("pane", "level cap %s", tostring(maxLevel))
 
-    -- Qualities 0 to 4 are poor, common, uncommon, rare and epic in every version of the game.
+    -- Qualities 0 to 5 are poor, common, uncommon, rare, epic and legendary in every version of the game. An item
+    -- level blends through the first five, a gear score uses all six.
     local ownPalette = {}
-    for quality = 0, #LevelColor.LEADS - 1 do
+    for quality = 0, #LevelColor.LEADS do
         local red, green, blue = C_Item.GetItemQualityColor(quality)
         if not (red and green and blue) then
             ownPalette = nil

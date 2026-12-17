@@ -47,8 +47,8 @@ local WEIGHT = {
 local HUNTER_RANGED, HUNTER_MELEE = 5.3224, 0.3164
 
 local STEP = 200
--- The colours above epic, the fifth step.
-GearScore.TOP_COLORS = { { 1, 0.5, 0 }, { 1, 0.15, 0.15 } }
+-- The steps below have the game's quality colours, poor to legendary. Legendary is here for a client that has none.
+GearScore.TOP_COLORS = { [6] = { 1, 0.5, 0 }, [7] = { 1, 0.15, 0.15 } }
 local LAST_STEP = 7
 
 --- @param itemLevel number

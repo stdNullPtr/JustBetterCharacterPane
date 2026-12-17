@@ -9,10 +9,14 @@ local L, Gear, GearScore, LevelColor, Average = ns.L, ns.Gear, ns.GearScore, ns.
 local REST_SECONDS = 0.1
 -- Between two requests, whoever makes them: Blizzard's inspect window and other addons count too.
 local REQUEST_GAP = 0.5
+-- A request from elsewhere gets this long to be answered. Ours would replace it, and Blizzard's inspect window opens
+-- only on its own answer.
+local FOREIGN_ANSWER_SECONDS = 2
 -- A player who was asked for, or who is out of reach, is left alone this long.
 local ASK_AGAIN_SECONDS = 5
 -- Gear older than this is still shown, and asked for again.
 local FRESH_SECONDS = 300
+-- Bounds the memory of a long session; the players are then collected anew.
 local MAX_KNOWN = 200
 
 -- Player GUID -> { average, unitLevel, score, time, text }, for this session only.
@@ -23,6 +27,9 @@ local restingGuid, restingSince -- the player the mouse came to last
 local timerRunning = false -- there is never more than one
 local askedGuid, askedAt
 local lastRequestAt = -REQUEST_GAP
+local foreignRequestAt -- set while a request that is not ours waits for its answer
+local isOurRequest = false
+local answeredGuid -- the one player whose gear the game holds now
 local loading -- { guid, items }: a player some of whose items the game still has to load
 
 --- In a development build, logs what became of a player, named by the end of the GUID.
@@ -67,6 +74,9 @@ end
 
 --- @param isRetry boolean The items have been loaded once already: what is missing now stays missing
 local function read(guid, unit, isRetry)
+    if InCombatLockdown() then
+        return nil
+    end
     local started = ns.isDevBuild and debugprofilestop()
     local items, pending = Gear.worn(unit)
     if ns.isDevBuild then
@@ -131,10 +141,15 @@ local function addLine(tooltip, entry)
     end
 end
 
+local function windowGuid()
+    local window = ns.Global("InspectFrame")
+    return window and window.unit and Gear.guid(window.unit)
+end
+
 --- Blizzard's inspect window is open, or would open on the answer because it still waits for this player.
 local function inspectInUse(guid)
     local window = ns.Global("InspectFrame")
-    if window and (window:IsShown() or (window.unit and Gear.guid(window.unit) == guid)) then
+    if window and (window:IsShown() or windowGuid() == guid) then
         return true
     end
     local talents = ns.Global("PlayerSpellsFrame")
@@ -149,7 +164,9 @@ local function ask(guid)
         note(guid, "not asked: the game does not allow an inspect")
     else
         note(guid, "asked")
+        isOurRequest = true
         NotifyInspect("mouseover")
+        isOurRequest = false
     end
 end
 
@@ -169,9 +186,14 @@ function onTimer()
         restingGuid = nil
         return
     end
-    local wait = math.max(restingSince + REST_SECONDS, lastRequestAt + REQUEST_GAP) - GetTime()
+    local due = math.max(restingSince + REST_SECONDS, lastRequestAt + REQUEST_GAP)
+    if foreignRequestAt then
+        due = math.max(due, foreignRequestAt + FOREIGN_ANSWER_SECONDS)
+    end
+    local wait = due - GetTime()
     if wait > 0 then
-        startTimer(wait)
+        -- The other request's answer can end the wait early, so look again after the usual gap.
+        startTimer(math.min(wait, REQUEST_GAP))
         return
     end
     restingGuid = nil
@@ -204,7 +226,7 @@ local function onUnitTooltip(tooltip, data)
     local entry = known[guid]
     local needsReading = not entry or isStale(entry)
     if needsReading and guid == Gear.guid("player") then
-        entry = read(guid, "player", false)
+        entry = read(guid, "player", false) or entry
         needsReading = false
     end
     if entry then
@@ -224,14 +246,20 @@ local function unitOf(guid)
             return unit
         end
     end
+    if windowGuid() == guid then
+        return ns.Global("InspectFrame").unit
+    end
     return Gear.visible(UnitTokenFromGUID(guid))
 end
 
 local function onGearArrived(guid, isRetry)
-    local unit = unitOf(guid)
+    -- While its items loaded, the game may have moved on to another inspected player.
+    local unit = (guid == answeredGuid or guid == Gear.guid("player")) and unitOf(guid)
     if not unit then
         note(guid, "the gear arrived, but no unit stands for the player any more")
-        askedGuid = nil -- the answer is lost: the player may be asked for again at once
+        if askedGuid == guid then
+            askedGuid = nil -- the answer is lost: the player may be asked for again at once
+        end
         return
     end
     local entry = read(guid, unit, isRetry)
@@ -240,7 +268,7 @@ local function onGearArrived(guid, isRetry)
     end
     -- The tooltip may have moved on without the game building another unit tooltip.
     local tooltip = ns.Global("GameTooltip")
-    local data = tooltip:IsShown() and tooltip:GetTooltipData()
+    local data = tooltip:IsShown() and tooltip:GetPrimaryTooltipData()
     if data and Gear.visible(data.guid) == guid and Gear.guid("mouseover") == guid then
         waitingGuid = nil
         addLine(tooltip, entry)
@@ -260,12 +288,17 @@ ns.modules[#ns.modules + 1] = function()
 
     hooksecurefunc("NotifyInspect", function()
         lastRequestAt = GetTime()
+        foreignRequestAt = not isOurRequest and lastRequestAt or nil
     end)
 
     ns.On("INSPECT_READY", function(inspected)
         local guid = Gear.visible(inspected)
+        answeredGuid, foreignRequestAt = guid, nil
         if guid and guid == askedGuid then
             note(guid, "answered %.0f ms after the request", (GetTime() - askedAt) * 1000)
+        end
+        -- What Blizzard's window asked for is read too: it costs no request.
+        if guid and (guid == askedGuid or guid == windowGuid()) then
             ns.Safe(onGearArrived, guid, false)
         end
     end)

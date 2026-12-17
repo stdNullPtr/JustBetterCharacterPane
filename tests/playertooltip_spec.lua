@@ -65,8 +65,64 @@ t.test("requests are half a second apart, also after someone else's", function()
     game.pointAt(ANNA)
     wait(game, 0.4)
     t.equal(#game.inspects, 1, "still waiting after the other request")
+    game.fire("INSPECT_READY", BEN)
     wait(game, 0.1)
     t.equal(game.inspects[2], ANNA, "asked half a second after it")
+    noErrors(game)
+end)
+
+t.test("a request from elsewhere is left two seconds for its answer", function()
+    local game = start()
+    game.guids.target = BEN
+    game.env.NotifyInspect("target")
+    game.pointAt(ANNA)
+    for _ = 1, 3 do
+        wait(game, 0.5)
+    end
+    t.equal(#game.inspects, 1, "not replaced while it is unanswered")
+    wait(game, 0.5)
+    t.equal(game.inspects[2], ANNA, "given up on after two seconds")
+    noErrors(game)
+end)
+
+t.test("a player read by the inspect window needs no request of ours", function()
+    local game = start()
+    game.window("Inspect")
+    game.guids.target, game.env.InspectFrame.unit = ANNA, "target"
+    game.worn.target, game.averages.target, game.levels.target = game.worn.mouseover, 57, 60
+    game.env.NotifyInspect("target")
+    game.fire("INSPECT_READY", ANNA)
+    t.equal(game.plain(game.pointAt(ANNA)[1] or ""), "ilvl: 57.0  GS: 70", "the line at once")
+    t.equal(#game.inspects, 1, "only the window's request")
+    noErrors(game)
+end)
+
+t.test("gear is not read in combat, what is known stays", function()
+    local game = start()
+    game.pointAt(ANNA)
+    wait(game, 0.3)
+    game.combat = true
+    game.fire("INSPECT_READY", ANNA)
+    t.equal(lines(game), "", "an answer during combat")
+    game.combat = false
+    game.pointAt("Player-1-0001")
+    game.now = game.now + 301
+    game.combat = true
+    t.equal(#game.pointAt("Player-1-0001"), 1, "the own line, though old")
+    noErrors(game)
+end)
+
+t.test("late items are dropped when the game holds another player by then", function()
+    local game = start()
+    game.item(500, { cached = false })
+    game.wear("mouseover", CHEST, 500)
+    game.pointAt(ANNA)
+    wait(game, 0.3)
+    game.fire("INSPECT_READY", ANNA)
+    game.fire("INSPECT_READY", BEN)
+    game.items[500].cached = true
+    game.fire("ITEM_DATA_LOAD_RESULT", 500, true)
+    t.equal(lines(game), "", "no line from the wrong gear")
     noErrors(game)
 end)
 

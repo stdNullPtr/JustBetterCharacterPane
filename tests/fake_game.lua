@@ -586,7 +586,7 @@ return function()
         IsShown = function()
             return game.tooltip.shown
         end,
-        GetTooltipData = function()
+        GetPrimaryTooltipData = function()
             return game.tooltip.data
         end,
     }
