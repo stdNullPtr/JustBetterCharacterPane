@@ -4,11 +4,15 @@ local L = ns.L
 
 local DB_VERSION = 1
 local LOG_CAPACITY = 500
+-- A development build logs every tooltip request, about 500 lines an hour in a city.
+local DEV_LOG_CAPACITY = 10000
 
 local DEFAULT_SETTINGS = {
     showItemLevel = true,
     showEnchant = true,
     showAverage = true,
+    showGearScore = true,
+    showTooltip = true,
     flagMissing = true,
     -- Below the level cap gear is replaced too fast to enchant, so the marker stays off there.
     flagBelowMaxLevel = false,
@@ -27,7 +31,7 @@ local handlers = {}
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     for i = 1, #list do
-        list[i](...)
+        ns.Safe(list[i], ...)
     end
 end)
 
@@ -149,10 +153,9 @@ local function start()
     -- Left by versions that had a switch per slot.
     db.settings.slots = nil
     ns.db = db
-    ns.log = ns.Log.new(db.log, LOG_CAPACITY, GetServerTime)
-
     local version = C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version") or "?"
     ns.isDevBuild = version:find("dev", 1, true) ~= nil
+    ns.log = ns.Log.new(db.log, ns.isDevBuild and DEV_LOG_CAPACITY or LOG_CAPACITY, GetServerTime)
     local _, build, _, interface = GetBuildInfo()
     ns.log:info("core", "loaded %s on build %s interface %s locale %s", version, build, interface, GetLocale())
 

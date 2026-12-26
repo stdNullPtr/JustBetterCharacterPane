@@ -15,10 +15,12 @@ ItemLink.lua
 EnchantText.lua
 Rules.lua
 LevelColor.lua
+GearScore.lua
 Core.lua
 Gear.lua
 Average.lua
 Pane.lua
+PlayerTooltip.lua
 Options.lua
 ControlPanel.lua
 MinimapButton.lua

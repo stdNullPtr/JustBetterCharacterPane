@@ -13,8 +13,12 @@ L.ADDON_NAME = "JustBetter Character Pane"
 
 -- Shown next to a slot.
 L.NO_ENCHANT = "No enchant"
--- The label under the average item level on the inspect window.
+-- Headers in the stats list.
 L.ITEM_LEVEL = "Item level"
+L.GEAR_SCORE = "Gear Score"
+-- In front of the figures on the inspect window and in a player's tooltip.
+L.SHORT_ITEM_LEVEL = "ilvl:"
+L.SHORT_GEAR_SCORE = "GS:"
 L.ENCHANTED = "Enchanted"
 
 -- Slash commands.
@@ -45,6 +49,13 @@ L.OPT_COLOR_QUALITY_TIP = "Off: an item level is coloured by how high it is for 
 L.OPT_AVERAGE = "Average"
 L.OPT_AVERAGE_TIP = "Shows the average item level of the worn gear: as an Item Level section at the top of the "
     .. "character pane's stats, and beside the trinkets on the inspect window."
+L.OPT_GEAR_SCORE = "Gear Score"
+L.OPT_GEAR_SCORE_TIP = "Shows the gear score below the average item level, and in the tooltip of a player. It adds "
+    .. "up the level and quality of the worn items, weighted by slot.\n\nThe colour changes every 200 points: grey, "
+    .. "white, green, blue, purple, orange, red."
+L.OPT_TOOLTIP = "Player tooltips"
+L.OPT_TOOLTIP_TIP = "Shows the average item level and gear score in a player's tooltip when you rest the mouse on "
+    .. "them. The player has to be close enough to inspect."
 L.OPT_HEADER_ENCHANTS = "Enchants"
 L.OPT_ENCHANT = "Show enchants"
 L.OPT_ENCHANT_TIP = "Shows each item's enchant in short text beside its slot."
