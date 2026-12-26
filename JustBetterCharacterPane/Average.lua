@@ -329,8 +329,42 @@ local function updateAverage(pane, unit)
     pane.averageShown = text
 end
 
+--- In a development build, logs the score when it, the player or the combat state changes.
+local function noteScore(pane, unit, score)
+    local inCombat = InCombatLockdown()
+    local key = ("%s %s %s"):format(tostring(Gear.guid(unit)), tostring(score), tostring(inCombat))
+    if pane.scoreNoted == key then
+        return
+    end
+    pane.scoreNoted = key
+    local read, awaited, hidden = 0, 0, 0
+    for slotId, widget in pairs(pane.bySlot) do
+        if widget.awaited then
+            awaited = awaited + 1
+        elseif widget.link then
+            read = read + 1
+        end
+        if issecretvalue(GetInventoryItemLink(unit, slotId)) then
+            hidden = hidden + 1
+        end
+    end
+    ns.log:info(
+        "score",
+        "%s: gear score %s %s combat (%d items read, %d awaited, %d links hidden)",
+        pane.name,
+        tostring(score),
+        inCombat and "in" or "out of",
+        read,
+        awaited,
+        hidden
+    )
+end
+
 local function updateScore(pane, unit)
     local score = unit and ns.db.settings.showGearScore and GearScore.total(pane.bySlot, Gear.isHunter(unit))
+    if ns.isDevBuild and unit and ns.db.settings.showGearScore then
+        noteScore(pane, unit, score)
+    end
     if not score then
         pane.setScore(nil, 1, 1, 1)
         return

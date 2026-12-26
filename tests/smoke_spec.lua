@@ -440,6 +440,24 @@ t.test("an inspected item without a link yet holds back the gear score until it 
     noErrors(game)
 end)
 
+t.test("a development build logs the gear score in and out of combat, with the hidden links", function()
+    local game = dressedGame()
+    local ns = game.load()
+    game.window("Character"):Show()
+    ns.RefreshAll()
+    game.combat = true
+    game.worn.player[HEAD] = game.SECRET
+    ns.RefreshAll()
+    local noted = {}
+    for _, line in ipairs(ns.log:tail()) do
+        noted[#noted + 1] = line:match("|score|(.*)")
+    end
+    t.equal(#noted, 2, "one line for each state")
+    t.equal(noted[1], "character pane: gear score 356 out of combat (6 items read, 0 awaited, 0 links hidden)")
+    t.equal(noted[2], "character pane: gear score 286 in combat (5 items read, 0 awaited, 1 links hidden)")
+    noErrors(game)
+end)
+
 t.test("the item level sits inside the slot's box and the enchant beside it", function()
     local game = dressedGame()
     game.load()
