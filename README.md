@@ -3,7 +3,7 @@
 An addon for **World of Warcraft: Forever** that shows item levels and enchants on every gear slot of the character pane and the inspect
 window, with the average item level and gear score.
 
-![The character pane with item levels, enchants and the Item Level section](docs/images/character-pane.png)
+![The character pane with item levels, enchants, average item level and gear score](docs/images/character-pane.png)
 
 ## Features
 
@@ -24,7 +24,7 @@ window, with the average item level and gear score.
 
 | Inspect window | Control panel |
 |----------------|---------------|
-| ![The inspect window with item levels, enchants and the average item level](docs/images/inspect-window.png) | ![The control panel](docs/images/control-panel.png) |
+| ![The inspect window with item levels, enchants, average item level and gear score](docs/images/inspect-window.png) | ![The control panel](docs/images/control-panel.png) |
 
 ## Installation
 
