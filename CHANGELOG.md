@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-26)
 
 - Gear Score: a section below "Item Level" on the character pane and a line beside the trinkets on the inspect window. It uses the same
   formula and colour steps as TacoTip.
