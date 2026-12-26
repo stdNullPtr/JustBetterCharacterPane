@@ -259,9 +259,17 @@ local function clear(widget)
     widget.itemLevel = nil
 end
 
+--- @param isLoaded boolean? The item has been loaded already: asking again would only repeat the answer
+local function awaitItem(unit, widget, isLoaded)
+    widget.awaited = unit and Gear.itemId(unit, widget.slotId)
+    if widget.awaited and not isLoaded then
+        C_Item.RequestLoadItemDataByID(widget.awaited)
+    end
+end
+
 -- Runs inside Blizzard's own slot update, which fires often, so the usual case (same item as last time)
 -- returns after one comparison.
-local function show(pane, widget, force)
+local function show(pane, widget, force, isLoaded)
     local unit = pane.unit()
     local link = unit and Gear.link(unit, widget.slotId)
     if not force and not widget.pending and link == widget.link then
@@ -272,8 +280,10 @@ local function show(pane, widget, force)
     pane.averageStale = true
     if not link or not Gear.read(unit, widget.slotId, info) then
         clear(widget)
+        awaitItem(unit, widget, isLoaded)
         return
     end
+    widget.awaited = nil
     widget.itemLevel, widget.quality, widget.equipLoc = info.itemLevel, info.quality, info.equipLoc
 
     local settings = ns.db.settings
@@ -357,6 +367,22 @@ function refreshPane(pane, force)
         show(pane, pane.widgets[i], force)
     end
     Average.update(pane)
+end
+
+local function onItemLoaded(itemId)
+    for i = 1, #ns.panes do
+        local pane = ns.panes[i]
+        if pane.host and pane.host:IsVisible() then
+            for j = 1, #pane.widgets do
+                if pane.widgets[j].awaited == itemId then
+                    show(pane, pane.widgets[j], true, true)
+                end
+            end
+            if pane.averageStale then
+                Average.update(pane)
+            end
+        end
+    end
 end
 
 function ns.RefreshAll()
@@ -475,6 +501,8 @@ ns.modules[#ns.modules + 1] = function()
         inspect.retries = 0
         ns.Safe(refreshPane, inspect, true)
     end)
+
+    ns.On("ITEM_DATA_LOAD_RESULT", onItemLoaded)
 
     -- The game works out its average a moment after the gear changed.
     ns.On("PLAYER_AVG_ITEM_LEVEL_UPDATE", function()

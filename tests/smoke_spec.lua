@@ -412,6 +412,34 @@ t.test("the inspect window is set up when Blizzard loads it and filled on INSPEC
     noErrors(game)
 end)
 
+t.test("an inspected item without a link yet holds back the gear score until it is loaded", function()
+    local game = dressedGame()
+    game.item(500, { cached = false, linkless = true, quality = 4 })
+    game.load()
+    local host = game.window("Inspect")
+    game.env.InspectFrame.unit = "target"
+    game.levels.target = 60
+    game.loaded.Blizzard_InspectUI = true
+    game.fire("ADDON_LOADED", "Blizzard_InspectUI")
+    game.wear("target", HEAD, 200)
+    game.wear("target", 5, 500)
+    host:Show()
+    game.fire("INSPECT_READY", "Player-1-0001")
+    t.equal(game.summary("Inspect").score, "", "no score for half the gear")
+    t.equal(game.requested[500], true, "the item was requested")
+
+    game.requested[500] = nil
+    game.fire("ITEM_DATA_LOAD_RESULT", 500, false)
+    t.equal(game.summary("Inspect").score, "", "still none when it did not load")
+    t.equal(game.requested[500], nil, "and it is not requested in a loop")
+
+    game.items[500].cached, game.items[500].linkless = true, false
+    game.fire("ITEM_DATA_LOAD_RESULT", 500, true)
+    t.equal(game.summary("Inspect").score, "GS: 138", "the score of all the gear")
+    t.equal(game.shown("InspectChestSlot").level ~= "", true, "the slot has its item level")
+    noErrors(game)
+end)
+
 t.test("the item level sits inside the slot's box and the enchant beside it", function()
     local game = dressedGame()
     game.load()

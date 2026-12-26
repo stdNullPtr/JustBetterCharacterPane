@@ -27,7 +27,7 @@ local restingGuid, restingSince -- the player the mouse came to last
 local timerRunning = false -- there is never more than one
 local askedGuid, askedAt
 local lastRequestAt = -REQUEST_GAP
-local foreignRequestAt -- set while a request that is not ours waits for its answer
+local foreignGuid, foreignRequestAt -- set while a request that is not ours waits for its answer
 local isOurRequest = false
 local answeredGuid -- the one player whose gear the game holds now
 local loading -- { guid, items }: a player some of whose items the game still has to load
@@ -286,14 +286,24 @@ ns.modules[#ns.modules + 1] = function()
         ns.Safe(onUnitTooltip, tooltip, data)
     end)
 
-    hooksecurefunc("NotifyInspect", function()
+    local function onRequest(unit)
         lastRequestAt = GetTime()
-        foreignRequestAt = not isOurRequest and lastRequestAt or nil
+        foreignGuid, foreignRequestAt = nil, nil
+        if not isOurRequest then
+            foreignGuid, foreignRequestAt = Gear.guid(unit), lastRequestAt
+        end
+    end
+    hooksecurefunc("NotifyInspect", function(unit)
+        ns.Safe(onRequest, unit)
     end)
 
     ns.On("INSPECT_READY", function(inspected)
         local guid = Gear.visible(inspected)
-        answeredGuid, foreignRequestAt = guid, nil
+        answeredGuid = guid
+        -- An answer to our own earlier request can still arrive while the other one waits.
+        if guid == foreignGuid then
+            foreignGuid, foreignRequestAt = nil, nil
+        end
         if guid and guid == askedGuid then
             note(guid, "answered %.0f ms after the request", (GetTime() - askedAt) * 1000)
         end

@@ -29,7 +29,7 @@ local handlers = {}
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     for i = 1, #list do
-        list[i](...)
+        ns.Safe(list[i], ...)
     end
 end)
 

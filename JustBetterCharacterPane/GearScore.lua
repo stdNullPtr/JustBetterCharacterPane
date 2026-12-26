@@ -63,7 +63,8 @@ function GearScore.item(itemLevel, quality, equipLoc)
     return math.max(0, math.floor((itemLevel - line.base) / line.divisor * weight * SCALE * line.factor))
 end
 
---- @param items table Slot id -> { link, itemLevel, quality, equipLoc }; an empty slot has no link
+--- @param items table Slot id -> { link, itemLevel, quality, equipLoc }; an empty slot has no link, and
+---   `awaited` is set where an item is worn whose link the game has not delivered
 --- @param isHunter boolean
 --- @return number? total nil without any scored item, or while an item's data is missing
 function GearScore.total(items, isHunter)
@@ -85,6 +86,8 @@ function GearScore.total(items, isHunter)
                 score = score * HUNTER_RANGED
             end
             total = total + score
+        elseif item.awaited then
+            return nil
         end
     end
     if total <= 0 then
