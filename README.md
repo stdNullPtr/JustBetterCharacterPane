@@ -16,6 +16,8 @@ window, with the average item level and gear score.
   window.
 - **Gear score** in the same places, with the formula and colours players know from TacoTip.
 - **Player tooltips** with the item level and gear score of the player under the mouse.
+- **Item tooltips** with the gear score of a piece of gear, and its item level where the tooltip does not name it.
+- **Bag item levels** on gear in the game's own bag windows.
 - **Inspect window** support: read another player's gear at a glance.
 - **Control panel** that stays open next to the character pane, so every change is visible as you make it.
 - **Minimap button**, compatible with addons that collect minimap buttons.
@@ -55,18 +57,20 @@ The settings as the control panel lists them:
 
 <!-- generated:settings:start -->
 
-| Section    | Setting               | Default      | Description                                                                                                                                                                                                                                  |
-|------------|-----------------------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Item level | Show item levels      | On           | Shows each item's level inside its slot, on the character pane and the inspect window.                                                                                                                                                       |
-| Item level | Colour by quality     | Off          | Off: an item level is coloured by how high it is for the character's level, from grey through white, green and blue to purple. On: it has the colour of the item's quality.                                                                  |
-| Item level | Average               | On           | Shows the average item level of the worn gear: as an Item Level section at the top of the character pane's stats, and beside the trinkets on the inspect window.                                                                             |
-| Item level | Gear Score            | On           | Shows the gear score below the average item level, and in the tooltip of a player. It adds up the level and quality of the worn items, weighted by slot. The colour changes every 200 points: grey, white, green, blue, purple, orange, red. |
-| Item level | Player tooltips       | On           | Shows the average item level and gear score in a player's tooltip when you rest the mouse on them. The player has to be close enough to inspect.                                                                                             |
-| Enchants   | Show enchants         | On           | Shows each item's enchant in short text beside its slot.                                                                                                                                                                                     |
-| Enchants   | Mark missing enchants | On           | Shows a red "No enchant" beside an item that could be enchanted and is not.                                                                                                                                                                  |
-| Enchants   | Also below max level  | Off          | Off: missing enchants are marked only on a character at the level cap, since gear is replaced quickly before that. On: they are marked at every level.                                                                                       |
-| General    | Text size             | 10 (8 to 14) | The size of the enchant text. The item level is one size larger.                                                                                                                                                                             |
-| General    | Minimap button        | On           | Shows the button on the minimap's edge that opens this window. Without it, /jbcp opens the window, and so does the addon's page in the game's Options.                                                                                       |
+| Section    | Setting               | Default      | Description                                                                                                                                                                                                                                               |
+|------------|-----------------------|--------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Item level | Show item levels      | On           | Shows each item's level inside its slot, on the character pane and the inspect window.                                                                                                                                                                    |
+| Item level | Colour by quality     | Off          | Off: an item level is coloured by how high it is for the character's level, from grey through white, green and blue to purple. On: it has the colour of the item's quality.                                                                               |
+| Item level | Average               | On           | Shows the average item level of the worn gear: as an Item Level section at the top of the character pane's stats, and beside the trinkets on the inspect window.                                                                                          |
+| Item level | Gear Score            | On           | Shows the gear score below the average item level, and in the tooltips of players and items. It adds up the level and quality of the worn items, weighted by slot. The colour changes every 200 points: grey, white, green, blue, purple, orange, red.    |
+| Item level | Player tooltips       | On           | Shows the average item level and gear score in a player's tooltip when you rest the mouse on them. The player has to be close enough to inspect.                                                                                                          |
+| Item level | Item tooltips         | On           | Shows the gear score of a piece of gear in its tooltip, and its item level where the tooltip does not name it already. A figure that the game or another addon has put there is not repeated.                                                             |
+| Item level | Bag item levels       | On           | Shows the item level on gear in the game's own bag windows, in the same corner and colour as on the gear slots. The windows of a bag addon are left alone, and the numbers stay away while another addon writes the item level on the game's bag buttons. |
+| Enchants   | Show enchants         | On           | Shows each item's enchant in short text beside its slot.                                                                                                                                                                                                  |
+| Enchants   | Mark missing enchants | On           | Shows a red "No enchant" beside an item that could be enchanted and is not.                                                                                                                                                                               |
+| Enchants   | Also below max level  | Off          | Off: missing enchants are marked only on a character at the level cap, since gear is replaced quickly before that. On: they are marked at every level.                                                                                                    |
+| General    | Text size             | 10 (8 to 14) | The size of the enchant text. The item level is one size larger.                                                                                                                                                                                          |
+| General    | Minimap button        | On           | Shows the button on the minimap's edge that opens this window. Without it, /jbcp opens the window, and so does the addon's page in the game's Options.                                                                                                    |
 
 <!-- generated:settings:end -->
 
@@ -94,6 +98,9 @@ The settings as the control panel lists them:
   other languages show the game's full text.
 - A player's tooltip gets its line after the mouse has rested on them for a moment. Gear is read only outside combat and from players close
   enough to inspect, and is remembered for the session.
+- Bag item levels are for the game's own bag windows. A bag addon with windows of its own (Bagnon, Baganator) is left alone. If another
+  addon already writes the item level on the game's bag buttons, this addon notices and leaves its own number out until the next reload.
+- An item's tooltip gets only what is missing: an item level or gear score that the game or another addon has put there is not repeated.
 - Rings, trinkets and belts are never marked: nothing can be put on them in the current phase.
 - The control panel closes with its own button, the minimap button or `/jbcp`, not with Escape.
 

@@ -51,6 +51,12 @@ local STEP = 200
 GearScore.TOP_COLORS = { [6] = { 1, 0.5, 0 }, [7] = { 1, 0.15, 0.15 } }
 local LAST_STEP = 7
 
+--- @param equipLoc string? The item's INVTYPE name
+--- @return boolean isGear false for what goes in no gear slot, and for shirts, tabards, bags and ammunition
+function GearScore.isGear(equipLoc)
+    return WEIGHT[equipLoc] ~= nil
+end
+
 --- @param itemLevel number
 --- @param quality number
 --- @param equipLoc string The item's INVTYPE name

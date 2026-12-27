@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Item level on gear in the game's own bag windows, in the same corner and colour as on the gear slots. It stays away while another addon
+  writes the item level on the bag buttons, and the windows of bag addons are left alone.
+- Gear score in the tooltip of a piece of gear, and its item level where the tooltip does not name it already.
+- Settings to switch off the bag item levels and the item tooltip line.
+
 ## 0.2.0 (2026-12-26)
 
 - Gear Score: a section below "Item Level" on the character pane and a line beside the trinkets on the inspect window. It uses the same

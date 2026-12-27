@@ -21,6 +21,8 @@ Gear.lua
 Average.lua
 Pane.lua
 PlayerTooltip.lua
+ItemTooltip.lua
+Bags.lua
 Options.lua
 ControlPanel.lua
 MinimapButton.lua

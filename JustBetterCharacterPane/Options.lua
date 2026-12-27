@@ -71,7 +71,11 @@ local function build()
                     toggle("showAverage", L.OPT_AVERAGE, L.OPT_AVERAGE_TIP),
                     toggle("showGearScore", L.OPT_GEAR_SCORE, L.OPT_GEAR_SCORE_TIP),
                 },
-                { toggle("showTooltip", L.OPT_TOOLTIP, L.OPT_TOOLTIP_TIP) },
+                {
+                    toggle("showTooltip", L.OPT_TOOLTIP, L.OPT_TOOLTIP_TIP),
+                    toggle("showItemTooltip", L.OPT_ITEM_TOOLTIP, L.OPT_ITEM_TOOLTIP_TIP),
+                },
+                { toggle("showBagLevel", L.OPT_BAGS, L.OPT_BAGS_TIP) },
             },
         },
         {
