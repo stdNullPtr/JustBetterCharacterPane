@@ -609,6 +609,16 @@ return function()
             assert(type(text) == "string", "tooltip text")
             table.insert(game.tooltip.lines, text)
         end,
+        --- A row with a text at each end. The left one is the line's text; the right one is kept beside it.
+        AddDoubleLine = function(_, left, right, leftRed, leftGreen, leftBlue, red, green, blue)
+            assert(type(left) == "string" and type(right) == "string", "tooltip text")
+            for _, part in ipairs({ leftRed, leftGreen, leftBlue, red, green, blue }) do
+                assert(type(part) == "number", "colour parts are numbers")
+            end
+            table.insert(game.tooltip.lines, left)
+            game.tooltip.rights = game.tooltip.rights or {}
+            game.tooltip.rights[#game.tooltip.lines] = { text = right, color = { red, green, blue } }
+        end,
         Show = function()
             game.tooltip.shown = true
         end,
@@ -962,7 +972,8 @@ return function()
 
     --- The mouse rests on an item: the game builds the tooltip, then tells the addons. `before` are the lines
     --- already on it below the item's name, from the game or from addons that had their turn. Another `tooltip`
-    --- stands for a tooltip frame that is not one of the game's four. Returns the lines the addon added.
+    --- stands for a tooltip frame that is not one of the game's four. Returns the lines the addon added, a row with
+    --- two texts as "left = right", and the colours of the right texts by their left text.
     function game.hoverItem(itemId, before, tooltip, link)
         link = link or linkOf(itemId)
         local lines = { game.items[itemId].name }
@@ -974,11 +985,16 @@ return function()
         for _, callback in ipairs(tooltipCalls[env.Enum.TooltipDataType.Item]) do
             callback(tooltip or env.GameTooltip, data)
         end
-        local added = {}
+        local added, colors = {}, {}
         for index = #(before or {}) + 2, #game.tooltip.lines do
-            added[#added + 1] = game.plain(game.tooltip.lines[index])
+            local left = game.plain(game.tooltip.lines[index])
+            local right = game.tooltip.rights and game.tooltip.rights[index]
+            added[#added + 1] = right and (left .. " = " .. right.text) or left
+            if right then
+                colors[left] = right.color
+            end
         end
-        return added
+        return added, colors
     end
 
     function game.window(prefix)
