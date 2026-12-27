@@ -1,7 +1,17 @@
 name: release
 
-# A pushed version tag builds the addon zip and publishes it to CurseForge and as a GitHub
-# release. A pull request that touches the packaging runs the same build without uploading.
+# A pushed version tag builds the addon zip and publishes it to CurseForge, Wago Addons and
+# WoWInterface, and as a GitHub release. A pull request that touches the packaging runs the same
+# build without uploading.
+#
+# Each site needs two things, and is skipped without an error while either is missing:
+#   site           repository secret   line in the TOC          where the id comes from
+#   CurseForge     CF_API_TOKEN        ## X-Curse-Project-ID:   the project page's "Project ID"
+#   Wago Addons    WAGO_API_TOKEN      ## X-Wago-ID:            addons.wago.io/developers, under the addon's name
+#   WoWInterface   WOWI_API_TOKEN      ## X-WoWI-ID:            the number in the addon's URL
+# The Wago token is made at addons.wago.io/account/apikeys, the WoWInterface one under
+# "API tokens" in its file control panel. WoWInterface has no way to create an addon through its
+# API: the first version is uploaded by hand on the site, later ones go through here.
 on:
   push:
     tags:
@@ -26,25 +36,31 @@ jobs:
     permissions:
       contents: write
     env:
-      # The CurseForge token is a repository secret. Without it the upload to CurseForge is
-      # skipped and the GitHub release is still made.
+      # The tokens are repository secrets. A site whose token is missing is skipped, and the
+      # GitHub release is still made.
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
       GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       # Pinned to a commit, not a tag: tags can be moved.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # the packager reads tags and history
+      # The packager is pinned to a commit on its master branch, three commits after v2.7.0: that
+      # release refuses to upload a Forever addon to WoWInterface and fails the run, which
+      # "Support Forever uploads to WoWInterface (#206)" fixes. Go back to a release tag's commit
+      # once one has it.
       # -n sets the zip's file name and the label shown on CurseForge. The file is named after
       # the addon and the tag, and the label is the tag alone.
       - name: Package and upload
         if: github.event_name == 'push'
-        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        uses: BigWigsMods/packager@e45e037683fa92761a836be9f35833248e813c16 # master, 2026-12-18
         with:
           args: -n "{package-name}-{project-version}:{project-version}"
       - name: Package without uploading
         if: github.event_name != 'push'
-        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        uses: BigWigsMods/packager@e45e037683fa92761a836be9f35833248e813c16 # master, 2026-12-18
         with:
           args: -d -n "{package-name}-{project-version}:{project-version}"
       - name: List the zip
