@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1 (2026-12-28)
+
+- The addon is now also on Wago Addons and WoWInterface. Nothing changes in the game.
+
 ## 0.3.0 (2026-12-27)
 
 - Item level on gear in the game's own bag windows, in the same corner and colour as on the gear slots. It stays away while another addon
