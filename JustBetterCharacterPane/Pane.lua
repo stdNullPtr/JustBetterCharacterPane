@@ -95,16 +95,31 @@ ns.panes = { character, inspect }
 
 ns.onPaneShown = {}
 
-local function setFonts(widget)
-    local fontFile = widget.level:GetFont()
+--- Gives an item level its font: the bag buttons show theirs like the gear slots do.
+function ns.StyleLevelText(level)
+    local fontFile = level:GetFont()
     if fontFile then
-        local size = ns.db.settings.fontSize
         -- The heavy outline and a black shadow keep the number readable on an icon of its own
         -- colour. Nothing is drawn behind the number: a backing patch hides too much of the icon.
-        widget.level:SetFont(fontFile, size + 1, "THICKOUTLINE")
-        widget.level:SetShadowColor(0, 0, 0, 1)
-        widget.level:SetShadowOffset(1, -1)
-        widget.enchant:SetFont(fontFile, size, "OUTLINE")
+        level:SetFont(fontFile, ns.db.settings.fontSize + 1, "THICKOUTLINE")
+        level:SetShadowColor(0, 0, 0, 1)
+        level:SetShadowOffset(1, -1)
+    end
+end
+
+--- @param holder table The frame of ours that draws the number
+--- @param button table The item button whose corner it goes in
+function ns.NewLevelText(holder, button)
+    local level = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    level:SetPoint("TOPLEFT", button, "TOPLEFT", LEVEL_INSET_X, -LEVEL_INSET_Y)
+    return level
+end
+
+local function setFonts(widget)
+    ns.StyleLevelText(widget.level)
+    local fontFile = widget.enchant:GetFont()
+    if fontFile then
+        widget.enchant:SetFont(fontFile, ns.db.settings.fontSize, "OUTLINE")
     end
 end
 
@@ -113,9 +128,8 @@ local function createWidget(pane, button, spec)
     holder:SetAllPoints(button)
     -- Above the slot's cooldown sweep, which is a child frame of the button like ours.
     holder:SetFrameLevel(button:GetFrameLevel() + 2)
-    local level = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local level = ns.NewLevelText(holder, button)
     local enchant = holder:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    level:SetPoint("TOPLEFT", button, "TOPLEFT", LEVEL_INSET_X, -LEVEL_INSET_Y)
 
     local layout = pane.layout
     local width = layout.column
@@ -222,6 +236,20 @@ function ns.ColorForLead(lead)
     return LevelColor.blend(lead, palette)
 end
 
+--- The colour of one item's level, by the setting: for how high it is for the character, or the item's quality.
+--- @param unitLevel number? The level of whoever wears or carries the item
+--- @param quality number?
+function ns.ColorForItem(itemLevel, unitLevel, quality)
+    if ns.db.settings.levelColor == "level" and unitLevel and itemLevel then
+        return LevelColor.blend(itemLevel - unitLevel, palette)
+    elseif quality then
+        -- The call returns a fourth value (a colour code) that must not reach SetTextColor.
+        local red, green, blue = C_Item.GetItemQualityColor(quality)
+        return red, green, blue
+    end
+    return 1, 1, 1
+end
+
 function ns.ColorForScore(score)
     local step = GearScore.step(score)
     local color = palette[step] or GearScore.TOP_COLORS[step]
@@ -305,14 +333,7 @@ local function show(pane, widget, force, isLoaded)
     end
 
     widget.level:SetText(levelText)
-    local red, green, blue = 1, 1, 1
-    if settings.levelColor == "level" and unitLevel and info.itemLevel then
-        red, green, blue = LevelColor.blend(info.itemLevel - unitLevel, palette)
-    elseif info.quality then
-        -- The call returns a fourth value (a colour code) that must not reach SetTextColor.
-        red, green, blue = C_Item.GetItemQualityColor(info.quality)
-    end
-    widget.level:SetTextColor(red, green, blue)
+    widget.level:SetTextColor(ns.ColorForItem(info.itemLevel, unitLevel, info.quality))
     widget.enchant:SetText(enchantText)
     widget.enchant:SetTextColor(color[1], color[2], color[3])
     if enchantText ~= "" then

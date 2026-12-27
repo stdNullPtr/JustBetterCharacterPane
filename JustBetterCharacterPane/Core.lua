@@ -13,6 +13,8 @@ local DEFAULT_SETTINGS = {
     showAverage = true,
     showGearScore = true,
     showTooltip = true,
+    showItemTooltip = true,
+    showBagLevel = true,
     flagMissing = true,
     -- Below the level cap gear is replaced too fast to enchant, so the marker stays off there.
     flagBelowMaxLevel = false,

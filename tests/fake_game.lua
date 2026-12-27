@@ -203,6 +203,33 @@ function Widget:GetParent()
     return self.parent
 end
 
+--- The texts a frame draws itself. The stand-in keeps no list of a frame's textures.
+function Widget:GetRegions()
+    return unpack(self.fontStrings)
+end
+
+function Widget:GetChildren()
+    local frames = {}
+    for _, child in ipairs(self.children) do
+        if child.kind then
+            frames[#frames + 1] = child
+        end
+    end
+    return unpack(frames)
+end
+
+function Widget:IsObjectType(kind)
+    if kind == "FontString" then
+        return self.isFontString == true
+    end
+    return self.kind == kind
+end
+
+--- Only an item button in a bag window has one.
+function Widget:GetBagID()
+    return assert(self.bagId, "GetBagID is for an item button in a bag window")
+end
+
 function Widget:GetName()
     return self.name
 end
@@ -369,16 +396,25 @@ return function()
         return frame
     end
     env.STAT_AVERAGE_ITEM_LEVEL = "Item Level"
+    env.ITEM_LEVEL = "Item Level %d"
     env.BaseScrollBoxEvents = { OnScroll = "OnScroll" }
-    env.hooksecurefunc = function(name, hook)
-        local original = assert(env[name], "hooksecurefunc: no function " .. name)
-        env[name] = function(...)
+    --- hooksecurefunc(name, hook) for a global function, hooksecurefunc(owner, name, hook) for a method.
+    env.hooksecurefunc = function(owner, name, hook)
+        if hook == nil then
+            owner, name, hook = env, owner, name
+        end
+        local original = assert(owner[name], "hooksecurefunc: no function " .. name)
+        owner[name] = function(...)
             original(...)
             hook(...)
         end
     end
     env.issecretvalue = function(value)
         return value == game.SECRET
+    end
+    game.restricted = setmetatable({}, { __mode = "k" }) -- table -> true: reading from it raises an error
+    env.issecrettable = function(value)
+        return game.restricted[value] == true
     end
     env.debugstack = function()
         return "(stack)"
@@ -388,8 +424,8 @@ return function()
     env.Enum = {
         ItemClass = { Weapon = 2, Armor = 4 },
         ItemWeaponSubclass = { Bows = 2, Guns = 3, Crossbow = 18, Fishingpole = 20 },
-        TooltipDataLineType = { ItemEnchantmentPermanent = 15 },
-        TooltipDataType = { Unit = 2 },
+        TooltipDataLineType = { ItemEnchantmentPermanent = 15, ItemName = 22 },
+        TooltipDataType = { Item = 0, Unit = 2 },
     }
 
     local clock = 1000
@@ -589,13 +625,39 @@ return function()
         GetPrimaryTooltipData = function()
             return game.tooltip.data
         end,
+        GetName = function()
+            return "GameTooltip"
+        end,
+        NumLines = function()
+            return #game.tooltip.lines
+        end,
     }
+    -- The client names a tooltip's lines after the tooltip.
+    for index = 1, 30 do
+        env["GameTooltipTextLeft" .. index] = {
+            GetText = function()
+                return game.tooltip.lines[index]
+            end,
+        }
+    end
 
-    local tooltipCalls = {}
+    local tooltipCalls = { [env.Enum.TooltipDataType.Item] = {}, [env.Enum.TooltipDataType.Unit] = {} }
+    local nameLineCalls = {}
     env.TooltipDataProcessor = {
         AddTooltipPostCall = function(tooltipType, callback)
-            assert(tooltipType == env.Enum.TooltipDataType.Unit, "only unit tooltips are expected")
-            tooltipCalls[#tooltipCalls + 1] = callback
+            local calls = assert(tooltipCalls[tooltipType], "only item and unit tooltips are expected")
+            calls[#calls + 1] = callback
+        end,
+        --- The game tells of each line it has added to a tooltip, to those who asked for lines of its kind.
+        AddLinePostCall = function(lineType, callback)
+            assert(lineType == env.Enum.TooltipDataLineType.ItemName, "only the item's name line is expected")
+            nameLineCalls[#nameLineCalls + 1] = callback
+        end,
+    }
+    env.TooltipUtil = {
+        GetDisplayedItem = function()
+            local link = game.tooltip.data and game.tooltip.data.shownLink
+            return link and "Item", link
         end,
     }
 
@@ -605,7 +667,7 @@ return function()
         game.guids.mouseover = guid
         game.tooltip = { shown = guid ~= nil, lines = {}, data = guid and { type = 2, guid = guid } }
         if guid then
-            for _, callback in ipairs(tooltipCalls) do
+            for _, callback in ipairs(tooltipCalls[env.Enum.TooltipDataType.Unit]) do
                 callback(env.GameTooltip, game.tooltip.data)
             end
         end
@@ -801,6 +863,25 @@ return function()
         GetItemQualityColor = function(quality)
             return quality / 10, 0.5, 0.5, "ff808080"
         end,
+        GetItemQualityByID = function(itemId)
+            return game.items[itemId].quality
+        end,
+    }
+
+    game.bags = {} -- bag id -> slot -> { link, count }
+    env.C_Container = {
+        GetContainerItemInfo = function(bagId, slot)
+            local entry = game.bags[bagId] and game.bags[bagId][slot]
+            if not entry then
+                return nil
+            end
+            local item = game.items[idsOf(entry.link)]
+            return {
+                hyperlink = not item.linkless and entry.link or nil,
+                quality = item.quality,
+                stackCount = entry.count,
+            }
+        end,
     }
     env.C_TooltipInfo = {
         GetHyperlink = function(hyperlink)
@@ -842,6 +923,100 @@ return function()
         end
         game.worn[unit] = game.worn[unit] or {}
         game.worn[unit][slotId] = ("item:%d:%s:::::::60:1484::75:::::::"):format(itemId, enchantId or "")
+    end
+
+    local function linkOf(itemId, enchantId)
+        if not game.items[itemId] then
+            game.item(itemId)
+        end
+        return ("item:%d:%s:::::::60:1484::75:::::::"):format(itemId, enchantId or "")
+    end
+
+    --- One of Blizzard's bag windows with its item buttons. Make it before game.load(): the client has its bag
+    --- windows before any addon loads.
+    function game.bagWindow(bagId, slots)
+        local window = env.CreateFrame("Frame", "ContainerFrame" .. (bagId + 1), env.UIParent)
+        window.buttons = {}
+        for slot = 1, slots do
+            local button = env.CreateFrame("ItemButton", nil, window)
+            button.id, button.bagId = slot, bagId
+            button.Count = button:CreateFontString()
+            button.Count.shown = false
+            window.buttons[slot] = button
+        end
+        function window:UpdateItems() end
+        function window:EnumerateValidItems()
+            return ipairs(self.buttons)
+        end
+        return window
+    end
+
+    --- Puts an item in a bag slot, or empties the slot with no item id.
+    function game.putInBag(bagId, slot, itemId, count)
+        game.bags[bagId] = game.bags[bagId] or {}
+        game.bags[bagId][slot] = itemId and { link = linkOf(itemId), count = count or 1 } or nil
+    end
+
+    --- What the addon shows on a bag button: { text, color, outline }, or nil when it put nothing there.
+    function game.bagText(window, slot)
+        local holder
+        for _, child in ipairs(window.buttons[slot].children) do
+            -- Ours is the first frame on the button: another addon's comes later.
+            if child.kind == "Frame" and not holder then
+                holder = child
+            end
+        end
+        local level = holder and holder.fontStrings[1]
+        return level and { text = level.text, color = level.color, outline = level.font and level.font[3] }
+    end
+
+    --- The mouse rests on an item: the game builds the tooltip line by line, telling the addons of the name line and
+    --- then of the finished tooltip. `options`, all optional:
+    ---   native   the game's own lines below the name
+    ---   addons   lines that other addons added before our turn at the finished tooltip
+    ---   tooltip  a tooltip frame that is not one of the game's four
+    ---   link     the item's link, when it is not the plain one (a hidden value, say)
+    ---   stale    true: while it is built, the tooltip still answers with the data of what it showed before
+    ---   restricted  true: the game restricts the tooltip's data, as it does inside instances
+    --- Returns the lines below the name, without their colour codes.
+    function game.hoverItem(itemId, options)
+        options = options or {}
+        local link = options.link or linkOf(itemId)
+        local tooltip = options.tooltip or env.GameTooltip
+        local name = game.items[itemId].name
+        local data = { type = 0, id = itemId, hyperlink = link, shownLink = link, lines = {} }
+        data.lines[1] = { leftText = name, type = env.Enum.TooltipDataLineType.ItemName }
+        for _, line in ipairs(options.native or {}) do
+            data.lines[#data.lines + 1] = { leftText = line, type = 0 }
+        end
+        local shownBefore = game.tooltip.data
+        game.tooltip = { shown = true, lines = { name }, data = options.stale and shownBefore or data }
+        if options.restricted then
+            game.restricted[data] = true
+        end
+        for _, callback in ipairs(nameLineCalls) do
+            callback(tooltip, data.lines[1])
+        end
+        game.tooltip.data = data
+        for _, line in ipairs(options.native or {}) do
+            table.insert(game.tooltip.lines, line)
+        end
+        for _, line in ipairs(options.addons or {}) do
+            table.insert(game.tooltip.lines, line)
+        end
+        for _, callback in ipairs(tooltipCalls[env.Enum.TooltipDataType.Item]) do
+            callback(tooltip, data)
+        end
+        local below = {}
+        for index = 2, #game.tooltip.lines do
+            below[#below + 1] = game.plain(game.tooltip.lines[index])
+        end
+        return below
+    end
+
+    --- A client that does not tell addons of single tooltip lines. Call before game.load().
+    function game.withoutLineCalls()
+        env.TooltipDataProcessor.AddLinePostCall = nil
     end
 
     function game.window(prefix)

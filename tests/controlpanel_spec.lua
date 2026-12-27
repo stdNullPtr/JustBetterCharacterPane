@@ -33,6 +33,8 @@ t.test("the control panel lists every setting under three headers", function()
             "[x] Average",
             "[x] Gear Score",
             "[x] Player tooltips",
+            "[x] Item tooltips",
+            "[x] Bag item levels",
             "[Enchants]",
             "[x] Show enchants",
             "[x] Mark missing enchants",
@@ -216,7 +218,7 @@ t.test("the text size slider resizes the slots' text and the inspect window's tw
     -- A slider hands over whatever it is at; only whole sizes are kept.
     game.choose("Text size", 11.6)
     t.equal(ns.db.settings.fontSize, 12, "a whole size")
-    t.equal(game.panelRows()[12], "Text size: 12", "the number beside the slider")
+    t.equal(game.panelRows()[14], "Text size: 12", "the number beside the slider")
     noErrors(game)
 end)
 
