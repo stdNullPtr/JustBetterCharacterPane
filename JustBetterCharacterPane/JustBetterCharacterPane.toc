@@ -7,6 +7,7 @@
 ## X-Website: https://github.com/stdNullPtr/JustBetterCharacterPane
 ## X-License: All Rights Reserved
 ## X-Curse-Project-ID: 1859796
+## X-Wago-ID: jK81WeGy
 ## Version: 0.4.0-dev
 ## SavedVariables: JustBetterCharacterPaneDB
 
