@@ -412,6 +412,10 @@ return function()
     env.issecretvalue = function(value)
         return value == game.SECRET
     end
+    game.restricted = setmetatable({}, { __mode = "k" }) -- table -> true: reading from it raises an error
+    env.issecrettable = function(value)
+        return game.restricted[value] == true
+    end
     env.debugstack = function()
         return "(stack)"
     end
@@ -420,7 +424,7 @@ return function()
     env.Enum = {
         ItemClass = { Weapon = 2, Armor = 4 },
         ItemWeaponSubclass = { Bows = 2, Guns = 3, Crossbow = 18, Fishingpole = 20 },
-        TooltipDataLineType = { ItemEnchantmentPermanent = 15 },
+        TooltipDataLineType = { ItemEnchantmentPermanent = 15, ItemName = 22 },
         TooltipDataType = { Item = 0, Unit = 2 },
     }
 
@@ -609,16 +613,6 @@ return function()
             assert(type(text) == "string", "tooltip text")
             table.insert(game.tooltip.lines, text)
         end,
-        --- A row with a text at each end. The left one is the line's text; the right one is kept beside it.
-        AddDoubleLine = function(_, left, right, leftRed, leftGreen, leftBlue, red, green, blue)
-            assert(type(left) == "string" and type(right) == "string", "tooltip text")
-            for _, part in ipairs({ leftRed, leftGreen, leftBlue, red, green, blue }) do
-                assert(type(part) == "number", "colour parts are numbers")
-            end
-            table.insert(game.tooltip.lines, left)
-            game.tooltip.rights = game.tooltip.rights or {}
-            game.tooltip.rights[#game.tooltip.lines] = { text = right, color = { red, green, blue } }
-        end,
         Show = function()
             game.tooltip.shown = true
         end,
@@ -648,10 +642,16 @@ return function()
     end
 
     local tooltipCalls = { [env.Enum.TooltipDataType.Item] = {}, [env.Enum.TooltipDataType.Unit] = {} }
+    local nameLineCalls = {}
     env.TooltipDataProcessor = {
         AddTooltipPostCall = function(tooltipType, callback)
             local calls = assert(tooltipCalls[tooltipType], "only item and unit tooltips are expected")
             calls[#calls + 1] = callback
+        end,
+        --- The game tells of each line it has added to a tooltip, to those who asked for lines of its kind.
+        AddLinePostCall = function(lineType, callback)
+            assert(lineType == env.Enum.TooltipDataLineType.ItemName, "only the item's name line is expected")
+            nameLineCalls[#nameLineCalls + 1] = callback
         end,
     }
     env.TooltipUtil = {
@@ -970,31 +970,53 @@ return function()
         return level and { text = level.text, color = level.color, outline = level.font and level.font[3] }
     end
 
-    --- The mouse rests on an item: the game builds the tooltip, then tells the addons. `before` are the lines
-    --- already on it below the item's name, from the game or from addons that had their turn. Another `tooltip`
-    --- stands for a tooltip frame that is not one of the game's four. Returns the lines the addon added, a row with
-    --- two texts as "left = right", and the colours of the right texts by their left text.
-    function game.hoverItem(itemId, before, tooltip, link)
-        link = link or linkOf(itemId)
-        local lines = { game.items[itemId].name }
-        for _, line in ipairs(before or {}) do
-            lines[#lines + 1] = line
+    --- The mouse rests on an item: the game builds the tooltip line by line, telling the addons of the name line and
+    --- then of the finished tooltip. `options`, all optional:
+    ---   native   the game's own lines below the name
+    ---   addons   lines that other addons added before our turn at the finished tooltip
+    ---   tooltip  a tooltip frame that is not one of the game's four
+    ---   link     the item's link, when it is not the plain one (a hidden value, say)
+    ---   stale    true: while it is built, the tooltip still answers with the data of what it showed before
+    ---   restricted  true: the game restricts the tooltip's data, as it does inside instances
+    --- Returns the lines below the name, without their colour codes.
+    function game.hoverItem(itemId, options)
+        options = options or {}
+        local link = options.link or linkOf(itemId)
+        local tooltip = options.tooltip or env.GameTooltip
+        local name = game.items[itemId].name
+        local data = { type = 0, id = itemId, hyperlink = link, shownLink = link, lines = {} }
+        data.lines[1] = { leftText = name, type = env.Enum.TooltipDataLineType.ItemName }
+        for _, line in ipairs(options.native or {}) do
+            data.lines[#data.lines + 1] = { leftText = line, type = 0 }
         end
-        local data = { type = 0, id = itemId, hyperlink = link, shownLink = link }
-        game.tooltip = { shown = true, lines = lines, data = data }
+        local shownBefore = game.tooltip.data
+        game.tooltip = { shown = true, lines = { name }, data = options.stale and shownBefore or data }
+        if options.restricted then
+            game.restricted[data] = true
+        end
+        for _, callback in ipairs(nameLineCalls) do
+            callback(tooltip, data.lines[1])
+        end
+        game.tooltip.data = data
+        for _, line in ipairs(options.native or {}) do
+            table.insert(game.tooltip.lines, line)
+        end
+        for _, line in ipairs(options.addons or {}) do
+            table.insert(game.tooltip.lines, line)
+        end
         for _, callback in ipairs(tooltipCalls[env.Enum.TooltipDataType.Item]) do
-            callback(tooltip or env.GameTooltip, data)
+            callback(tooltip, data)
         end
-        local added, colors = {}, {}
-        for index = #(before or {}) + 2, #game.tooltip.lines do
-            local left = game.plain(game.tooltip.lines[index])
-            local right = game.tooltip.rights and game.tooltip.rights[index]
-            added[#added + 1] = right and (left .. " = " .. right.text) or left
-            if right then
-                colors[left] = right.color
-            end
+        local below = {}
+        for index = 2, #game.tooltip.lines do
+            below[#below + 1] = game.plain(game.tooltip.lines[index])
         end
-        return added, colors
+        return below
+    end
+
+    --- A client that does not tell addons of single tooltip lines. Call before game.load().
+    function game.withoutLineCalls()
+        env.TooltipDataProcessor.AddLinePostCall = nil
     end
 
     function game.window(prefix)

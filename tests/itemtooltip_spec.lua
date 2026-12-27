@@ -4,85 +4,144 @@ local helpers = dofile("tests/helpers.lua")
 local noErrors = helpers.noErrors
 
 --- An epic chest of level 62 (gear score 70), a grey chest, a potion.
-local function start(settings)
+local function start(settings, prepare)
     local game = helpers.newGame()
     game.item(200, { level = 62, quality = 4 })
     game.item(201, { level = 20, quality = 0 })
     game.item(118, { level = 5, quality = 1, equipLoc = "" })
     game.env.JustBetterCharacterPaneDB = { settings = settings }
+    if prepare then
+        prepare(game)
+    end
     local ns = game.load()
     return game, ns
 end
 
---- What the addon added, one row after the other; the blank line that sets the rows apart is the first.
-local function added(game, ...)
-    return table.concat((game.hoverItem(...)), " / ")
+--- The tooltip's lines below the item's name, top to bottom.
+local function below(game, ...)
+    return table.concat(game.hoverItem(...), " / ")
 end
 
-t.test("gear gets its item level and gear score as two rows after a blank line", function()
+t.test("gear gets its item level and gear score right below its name", function()
     local game = start()
-    t.equal(added(game, 200), "  / Item Level = 62 / Gear Score = 70", "the rows")
-    t.equal(added(game, 118), "", "nothing for a potion")
-    noErrors(game)
-end)
-
-t.test("the item level has the gear slots' colour, the gear score the colour of the item's quality", function()
-    local game, ns = start()
-    local _, colors = game.hoverItem(200)
-    t.equal(colors["Gear Score"][1], 0.4, "red of an epic")
-    t.equal(colors["Item Level"][1] ~= 0.4, true, "the item level by how high it is for the character")
-    ns.db.settings.levelColor = "quality"
-    _, colors = game.hoverItem(200)
-    t.equal(colors["Item Level"][1], 0.4, "by quality with the setting")
+    t.equal(
+        below(game, 200, { native = { "Soulbound", "Sell Price: 3" } }),
+        "Item Level 62 / Gear Score 70 / Soulbound / Sell Price: 3",
+        "above the game's own lines"
+    )
+    t.equal(below(game, 118, { native = { "Use: Restores health." } }), "Use: Restores health.", "nothing for a potion")
     noErrors(game)
 end)
 
 t.test("an item level the game's tooltip names is not repeated", function()
     local game = start()
-    t.equal(added(game, 200, { "Item Level 62", "Binds when picked up" }), "  / Gear Score = 70", "only the gear score")
-    t.equal(added(game, 200, { "|cffffd100Item Level 62|r" }), "  / Gear Score = 70", "also when the line is coloured")
-    noErrors(game)
-end)
-
-t.test("a gear score another addon has added is not repeated", function()
-    local game = start()
-    t.equal(added(game, 200, { "Item Level 62", "GearScore: 70" }), "", "TacoTip's wording")
-    t.equal(added(game, 200, { "Item Level 62", "Gear Score 70" }), "", "two words")
-    t.equal(added(game, 200, { "GS: 70" }), "  / Item Level = 62", "the short form, and no item level yet")
-    t.equal(added(game, 200, { "ilvl: 62  GS: 70" }), "", "both in the short form")
-    t.equal(added(game, 200, { " ", "Item Level", "Gear Score" }), "", "our own rows")
     t.equal(
-        added(game, 200, { "Item Level 62", "Requires Level 60", "Logs: 3" }),
-        "  / Gear Score = 70",
-        "other lines do not count"
+        below(game, 200, { native = { "Item Level 62", "Soulbound" } }),
+        "Gear Score 70 / Item Level 62 / Soulbound",
+        "only the gear score"
+    )
+    t.equal(
+        below(game, 200, { native = { "|cffffd100Item Level 62|r" } }),
+        "Gear Score 70 / Item Level 62",
+        "also when the line is coloured"
     )
     noErrors(game)
 end)
 
 t.test("gear that scores nothing gets its item level alone", function()
     local game = start()
-    t.equal(added(game, 201), "  / Item Level = 20", "a grey item")
-    t.equal(added(game, 201, { "Item Level 20" }), "", "and not even a blank line where the game names the level")
+    t.equal(below(game, 201, { native = { "Soulbound" } }), "Item Level 20 / Soulbound", "a grey item")
+    t.equal(below(game, 201, { native = { "Item Level 20" } }), "Item Level 20", "nothing where the game names it")
     noErrors(game)
 end)
 
-t.test("the settings switch the rows and the gear score off", function()
+t.test("a figure another addon adds is left to that addon from then on", function()
+    local game = start()
+    t.equal(
+        below(game, 200, { addons = { "GearScore: 70" } }),
+        "Item Level 62 / Gear Score 70 / GearScore: 70",
+        "seen once beside ours"
+    )
+    t.equal(below(game, 200, { addons = { "GearScore: 70" } }), "Item Level 62 / GearScore: 70", "then only theirs")
+    t.equal(below(game, 200, { addons = { "ilvl: 62" } }), "Item Level 62 / ilvl: 62", "an item level, seen once")
+    t.equal(below(game, 200, { addons = { "ilvl: 62" } }), "ilvl: 62", "then nothing of ours is left")
+    local said = 0
+    for _, line in ipairs(game.logged("info")) do
+        said = said + (line:find("another addon adds", 1, true) and 1 or 0)
+    end
+    t.equal(said, 2, "the log says why, once for each figure")
+    noErrors(game)
+end)
+
+t.test("other lines of other addons do not count as figures", function()
+    local game = start()
+    below(game, 200, { native = { "Requires Level 60" }, addons = { "Logs: 3", "Auction 12" } })
+    t.equal(below(game, 200), "Item Level 62 / Gear Score 70", "ours stay")
+    noErrors(game)
+end)
+
+t.test("the settings switch the lines and the gear score off", function()
     local game, ns = start({ showGearScore = false })
-    t.equal(added(game, 200), "  / Item Level = 62", "without the gear score")
-    t.equal(added(game, 200, { "Item Level 62" }), "", "nothing left to add")
+    t.equal(below(game, 200), "Item Level 62", "without the gear score")
+    t.equal(below(game, 200, { native = { "Item Level 62" } }), "Item Level 62", "nothing left to add")
     ns.db.settings.showGearScore, ns.db.settings.showItemTooltip = true, false
-    t.equal(added(game, 200), "", "switched off")
+    t.equal(below(game, 200), "", "switched off")
+    noErrors(game)
+end)
+
+t.test("a client that does not tell of single lines gets the lines at the foot", function()
+    local game = start(nil, function(game)
+        game.withoutLineCalls()
+    end)
+    t.equal(
+        below(game, 200, { native = { "Soulbound" } }),
+        "Soulbound / Item Level 62 / Gear Score 70",
+        "below the game's lines"
+    )
+    t.equal(
+        below(game, 200, { native = { "Item Level 62" }, addons = { "GS: 70" } }),
+        "Item Level 62 / GS: 70",
+        "and only what is not there yet"
+    )
+    noErrors(game)
+end)
+
+t.test("the data of the tooltip shown before is not taken for the new item's", function()
+    local game = start()
+    below(game, 201)
+    t.equal(
+        below(game, 200, { native = { "Soulbound" }, stale = true }),
+        "Soulbound / Item Level 62 / Gear Score 70",
+        "the new item's figures, at the foot"
+    )
+    noErrors(game)
+end)
+
+t.test("a line that only mentions the words is not taken for a figure", function()
+    local game = start()
+    below(
+        game,
+        200,
+        { native = { "Requires Item Level 50" }, addons = { "GearQuest Score: 55", "Best gear score ever" } }
+    )
+    t.equal(below(game, 200), "Item Level 62 / Gear Score 70", "ours stay")
+    noErrors(game)
+end)
+
+t.test("restricted tooltip data is left alone", function()
+    local game = start()
+    t.equal(below(game, 200, { native = { "Soulbound" }, restricted = true }), "Soulbound", "nothing added")
     noErrors(game)
 end)
 
 t.test("only the game's own tooltips are added to", function()
     local game = start()
-    t.equal(added(game, 200, nil, { name = "SomeAddonScanTooltip" }), "", "another frame's tooltip")
+    t.equal(below(game, 200, { tooltip = { name = "SomeAddonScanTooltip" } }), "", "another frame's tooltip")
     noErrors(game)
 end)
 
 t.test("an item the game hides gets nothing", function()
     local game = start()
-    t.equal(added(game, 200, nil, nil, game.SECRET), "", "a hidden link")
+    t.equal(below(game, 200, { link = game.SECRET }), "", "a hidden link")
     noErrors(game)
 end)

@@ -1,8 +1,12 @@
--- Two rows at the foot of the tooltip of a piece of gear, a label on the left and its figure on the right, as other
--- addons add theirs: the item level, where the tooltip has none, and the gear score.
+-- Two lines in the tooltip of a piece of gear, right below its name, where the game puts an item level on the clients
+-- that show one: the item level, where the tooltip has none, and the gear score.
 --
--- On this client the game's own tooltip names the item level, and other addons add figures of their own. Nobody
--- announces that, but what is on the tooltip when our turn comes can be read, and is not said a second time.
+-- The game tells addons about each line it has just added. Lines of ours added at the name's turn land below the
+-- name, and the game goes on below them; nothing of the game's own tooltip data is changed. On a client that does
+-- not tell, the lines go at the foot of the tooltip.
+--
+-- Other addons add figures of their own without announcing it. What the game's data and the finished tooltip show
+-- can be read, though, and is not said a second time.
 local _, ns = ...
 
 local L, Gear, GearScore, ItemLink = ns.L, ns.Gear, ns.GearScore, ns.ItemLink
@@ -11,13 +15,36 @@ local L, Gear, GearScore, ItemLink = ns.L, ns.Gear, ns.GearScore, ns.ItemLink
 local NAMES = { "GameTooltip", "ItemRefTooltip", "ShoppingTooltip1", "ShoppingTooltip2" }
 
 local ours = {} -- tooltip frame -> true
-local levelPattern -- matches the game's own "Item Level 62" line, when the client has the wording
+local itemType -- Enum.TooltipDataType.Item
+local levelWording -- the game's "Item Level %d", when the client has it
+local levelPattern -- matches a line made with it
 local levelLabel -- the game's words for an item level, or ours
--- The gold of a tooltip's body text, for the labels.
-local labelColor = { 1, 0.82, 0 }
+local nameLine -- Enum.TooltipDataLineType.ItemName
+local saidWhere = false -- the log has it where the first tooltip's lines went
+-- The gold of a tooltip's body text.
+local gold = { 1, 0.82, 0 }
+-- Tooltip frame -> { data, level, score }: the tooltip being built whose lines went below the name, and which.
+local placed = {}
+-- Another addon was seen to add the figure to item tooltips, after our turn below the name. It is left to that addon
+-- until the next reload.
+local foreignLevel, foreignScore = false, false
 
 local function plain(text)
-    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""))
+end
+
+--- nil for a hidden value and for a table the game restricts, which reading from would raise an error: inside
+--- instances all tooltip data is restricted. Otherwise the table.
+local function open(value)
+    value = Gear.visible(value)
+    if type(value) ~= "table" then
+        return nil
+    end
+    local isRestricted = ns.Global("issecrettable")
+    if isRestricted and isRestricted(value) then
+        return nil
+    end
+    return value
 end
 
 --- A Lua pattern for a line made with a format string that holds one number, such as "Item Level %d".
@@ -27,28 +54,88 @@ local function patternOf(format)
     return (pattern:gsub("%%%d?%%?%$?d", "%%d+"))
 end
 
---- @return boolean hasLevel The tooltip names the item level
---- @return boolean hasScore The tooltip names a gear score
-local function alreadyOn(tooltip)
+--- @return boolean namesLevel
+--- @return boolean namesScore
+local function read(text)
+    text = Gear.visible(text)
+    if type(text) ~= "string" then
+        return false, false
+    end
+    -- Only a line that starts with the figure's name and goes on with a number: a line that merely mentions the
+    -- words must not make ours stay away.
+    text = plain(text)
+    local lower = text:lower()
+    local namesLevel = (levelPattern and text:find(levelPattern) ~= nil)
+        or lower:find("^item ?level:?%s*%d") ~= nil
+        or lower:find("^ilvl:?%s*%d") ~= nil
+    local namesScore = lower:find("^gear ?score:?%s*%d") ~= nil or lower:find("^gs:?%s*%d") ~= nil
+    return namesLevel, namesScore
+end
+
+--- How many lines of the finished tooltip name an item level, and how many a gear score.
+local function countOn(tooltip)
     local name = tooltip:GetName()
-    local hasLevel, hasScore = false, false
+    local levels, scores = 0, 0
     -- The first line is the item's name.
     for i = 2, tooltip:NumLines() do
         local line = ns.Global(name .. "TextLeft" .. i)
-        local text = line and Gear.visible(line:GetText())
-        if type(text) == "string" then
-            text = plain(text)
-            local lower = text:lower()
-            -- Another addon's line, the game's own, or the label of ours when the tooltip is built a second time.
-            if (levelPattern and text:find(levelPattern)) or lower:find("%f[%a]ilvl:?%s*%d") or text == levelLabel then
-                hasLevel = true
-            end
-            if lower:find("gear ?score") or lower:find("%f[%a]gs:?%s*%d") then
-                hasScore = true
-            end
+        local namesLevel, namesScore = read(line and line:GetText())
+        levels = levels + (namesLevel and 1 or 0)
+        scores = scores + (namesScore and 1 or 0)
+    end
+    return levels, scores
+end
+
+--- Whether the game's own lines for the item, of which only the name is on the tooltip yet, name its level.
+local function gameNamesLevel(data)
+    local lines = open(data.lines)
+    if not lines then
+        return false
+    end
+    for i = 1, #lines do
+        local line = open(lines[i])
+        if line and read(line.leftText) then
+            return true
         end
     end
-    return hasLevel, hasScore
+    return false
+end
+
+--- Whether the name line the game has just added is one of this data's lines. A tooltip keeps the data of what it
+--- showed last, and that must not be taken for the item whose tooltip is being built.
+local function holdsLine(data, nameLineData)
+    local lines = open(data.lines)
+    if not lines then
+        return false
+    end
+    local name = Gear.visible(nameLineData.leftText)
+    for i = 1, #lines do
+        local line = open(lines[i])
+        if line == nameLineData then
+            return true
+        end
+        if line and type(name) == "string" and Gear.visible(line.type) == nameLine then
+            return Gear.visible(line.leftText) == name
+        end
+    end
+    return false
+end
+
+--- The data of the tooltip that is being built or was built last.
+local function dataOf(tooltip)
+    local building = open(tooltip.processingInfo)
+    local data = building and open(building.tooltipData)
+    if not data and tooltip.GetPrimaryTooltipData then
+        data = open(tooltip:GetPrimaryTooltipData())
+    end
+    return data
+end
+
+local function sayWhere(where)
+    if not saidWhere then
+        saidWhere = true
+        ns.log:info("tooltip", "the first item tooltip got its lines %s", where)
+    end
 end
 
 local function linkOf(tooltip, data)
@@ -64,51 +151,108 @@ local function linkOf(tooltip, data)
     return nil
 end
 
--- Runs for every item tooltip and again whenever the game rebuilds one.
-local function onItemTooltip(tooltip, data)
-    local settings = ns.db.settings
-    if not settings.showItemTooltip or not ours[tooltip] then
-        return
-    end
+--- @return number? itemLevel nil for what is not gear, or not known
+--- @return number score 0 for an item that scores nothing, and with the gear score switched off
+local function figuresOf(tooltip, data)
     local itemId, _, itemString = ItemLink.parse(linkOf(tooltip, data))
     if not itemId or not itemString then
-        return
+        return nil, 0
     end
     local _, _, _, equipLoc = C_Item.GetItemInfoInstant(itemId)
     if not GearScore.isGear(equipLoc) then
-        return
+        return nil, 0
     end
     local itemLevel = Gear.visible(C_Item.GetDetailedItemLevelInfo(itemString))
     if type(itemLevel) ~= "number" or itemLevel <= 0 then
-        return
+        return nil, 0
     end
     local quality = Gear.visible(C_Item.GetItemQualityByID(itemId))
-    local hasLevel, hasScore = alreadyOn(tooltip)
-    local score = 0
-    if settings.showGearScore and not hasScore and type(quality) == "number" then
-        score = GearScore.item(itemLevel, quality, equipLoc)
+    if not ns.db.settings.showGearScore or type(quality) ~= "number" then
+        return itemLevel, 0
     end
-    if hasLevel and score <= 0 then
+    return itemLevel, GearScore.item(itemLevel, quality, equipLoc)
+end
+
+local function addLevel(tooltip, itemLevel)
+    local text = levelWording and levelWording:format(itemLevel) or (levelLabel .. " " .. itemLevel)
+    tooltip:AddLine(text, gold[1], gold[2], gold[3])
+end
+
+local function addScore(tooltip, score)
+    tooltip:AddLine(L.GEAR_SCORE .. " " .. score, gold[1], gold[2], gold[3])
+end
+
+local function isOurs(tooltip, data)
+    return ns.db.settings.showItemTooltip and ours[tooltip] and Gear.visible(data.type) == itemType
+end
+
+-- The game has just added the item's name to a tooltip.
+local function onNameLine(tooltip, nameLineData)
+    nameLineData = open(nameLineData)
+    local data = nameLineData and dataOf(tooltip)
+    local before = placed[tooltip]
+    -- A recipe's tooltip names a second item, the one it makes.
+    if not data or (before and before.data == data) or not isOurs(tooltip, data) then
         return
     end
-    local labelRed, labelGreen, labelBlue = labelColor[1], labelColor[2], labelColor[3]
-    -- Sets the rows apart from the sell price above them.
-    tooltip:AddLine(" ")
-    if not hasLevel then
-        local red, green, blue = ns.ColorForItem(itemLevel, Gear.unitLevel("player"), quality)
-        tooltip:AddDoubleLine(levelLabel, tostring(itemLevel), labelRed, labelGreen, labelBlue, red, green, blue)
+    placed[tooltip] = nil
+    if not holdsLine(data, nameLineData) then
+        return
     end
-    if score > 0 then
-        -- One item's score has no scale of its own (the steps of 200 are a whole character's), so it has the
-        -- colour of the item's quality. The call returns a fourth value that must not reach the tooltip.
-        local red, green, blue = C_Item.GetItemQualityColor(quality)
-        tooltip:AddDoubleLine(L.GEAR_SCORE, tostring(score), labelRed, labelGreen, labelBlue, red, green, blue)
+    local itemLevel, score = figuresOf(tooltip, data)
+    if not itemLevel then
+        return
     end
+    local level = not foreignLevel and not gameNamesLevel(data)
+    local hasScore = score > 0 and not foreignScore
+    if level then
+        addLevel(tooltip, itemLevel)
+    end
+    if hasScore then
+        addScore(tooltip, score)
+    end
+    placed[tooltip] = { data = data, level = level, score = hasScore }
+    sayWhere("below the name")
+end
+
+-- Runs for every finished item tooltip and again whenever the game rebuilds one.
+local function onItemTooltip(tooltip, data)
+    data = open(data)
+    if not data or not isOurs(tooltip, data) then
+        return
+    end
+    local levels, scores = countOn(tooltip)
+    local below = placed[tooltip]
+    if below and below.data == data then
+        placed[tooltip] = nil
+        -- More of a figure than we put there: an addon that had its turn after the name's adds it too.
+        if not foreignLevel and levels > (below.level and 1 or 0) and not gameNamesLevel(data) then
+            foreignLevel = true
+            ns.log:info("tooltip", "another addon adds the item level to item tooltips: ours is left out")
+        end
+        if not foreignScore and scores > (below.score and 1 or 0) then
+            foreignScore = true
+            ns.log:info("tooltip", "another addon adds a gear score to item tooltips: ours is left out")
+        end
+        return
+    end
+    -- The name's turn never came: the lines go at the foot.
+    local itemLevel, score = figuresOf(tooltip, data)
+    if not itemLevel then
+        return
+    end
+    if levels == 0 then
+        addLevel(tooltip, itemLevel)
+    end
+    if scores == 0 and score > 0 then
+        addScore(tooltip, score)
+    end
+    sayWhere("at the foot")
 end
 
 ns.modules[#ns.modules + 1] = function()
     local processor = ns.Global("TooltipDataProcessor")
-    local itemType = Enum.TooltipDataType and Enum.TooltipDataType.Item
+    itemType = Enum.TooltipDataType and Enum.TooltipDataType.Item
     if not processor or itemType == nil then
         ns.log:warn("tooltip", "the client has no item tooltips to add to: nothing is added to them")
         return
@@ -120,13 +264,24 @@ ns.modules[#ns.modules + 1] = function()
         end
     end
     local wording = ns.Global("ITEM_LEVEL")
+    -- A wording that orders its words ("%1$d") is not one that every format call takes.
+    levelWording = type(wording) == "string" and wording:find("%d", 1, true) and wording or nil
     levelPattern = type(wording) == "string" and patternOf(wording) or nil
     levelLabel = ns.Global("STAT_AVERAGE_ITEM_LEVEL") or L.ITEM_LEVEL
-    local gold = ns.Global("NORMAL_FONT_COLOR")
-    if gold and gold.r and gold.g and gold.b then
-        labelColor = { gold.r, gold.g, gold.b }
+    local color = ns.Global("NORMAL_FONT_COLOR")
+    if color and color.r and color.g and color.b then
+        gold = { color.r, color.g, color.b }
+    end
+
+    nameLine = Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemName
+    local belowName = nameLine ~= nil and type(processor.AddLinePostCall) == "function"
+    if belowName then
+        processor.AddLinePostCall(nameLine, function(tooltip, nameLineData)
+            ns.Safe(onNameLine, tooltip, nameLineData)
+        end)
     end
     processor.AddTooltipPostCall(itemType, function(tooltip, data)
         ns.Safe(onItemTooltip, tooltip, data)
     end)
+    ns.log:info("tooltip", "item tooltips: lines %s", belowName and "below the name" or "at the foot")
 end
