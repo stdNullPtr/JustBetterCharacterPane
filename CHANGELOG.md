@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-27)
 
 - Item level on gear in the game's own bag windows, in the same corner and colour as on the gear slots. It stays away while another addon
   writes the item level on the bag buttons, and the windows of bag addons are left alone.
