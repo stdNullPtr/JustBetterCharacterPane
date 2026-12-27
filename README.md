@@ -34,12 +34,13 @@ An item's tooltip without the addon and with it:
 
 ## Installation
 
-Install it from [CurseForge](https://www.curseforge.com/wow/addons/justbetter-character-pane), with the CurseForge app or by downloading the
-file from the page.
+Install it from [CurseForge](https://www.curseforge.com/wow/addons/justbetter-character-pane),
+[Wago Addons](https://addons.wago.io/addons/justbetter-character-pane-item-level-enchants) or
+[WoWInterface](https://www.wowinterface.com/downloads/info27440), with the site's app or by downloading the file from the page.
 
 To install it by hand:
 
-1. Download the latest zip from CurseForge or from the [releases page](https://github.com/stdNullPtr/JustBetterCharacterPane/releases).
+1. Download the latest zip from one of those pages or from the [releases page](https://github.com/stdNullPtr/JustBetterCharacterPane/releases).
 2. Unpack it into `World of Warcraft\_forever_\Interface\AddOns`, so that the folder `JustBetterCharacterPane` sits there.
 3. Restart the game.
 
