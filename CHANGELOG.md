@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 (2026-12-29)
+
+- A recipe's tooltip showed an item level and gear score under the recipe's name. They now sit under the item the recipe makes.
+
 ## 0.3.1 (2026-12-28)
 
 - The addon is now also on Wago Addons and WoWInterface. Nothing changes in the game.
