@@ -978,14 +978,22 @@ return function()
     ---   link     the item's link, when it is not the plain one (a hidden value, say)
     ---   stale    true: while it is built, the tooltip still answers with the data of what it showed before
     ---   restricted  true: the game restricts the tooltip's data, as it does inside instances
+    ---   makes    the id of the item this one, a recipe, makes: the game gives that item's link for the tooltip and
+    ---            names it below the recipe's name, above the native lines
+    ---   makesUntold  true: the game does not tell the addons of the made item's name line
     --- Returns the lines below the name, without their colour codes.
     function game.hoverItem(itemId, options)
         options = options or {}
-        local link = options.link or linkOf(itemId)
+        local link = options.link or linkOf(options.makes or itemId)
         local tooltip = options.tooltip or env.GameTooltip
         local name = game.items[itemId].name
         local data = { type = 0, id = itemId, hyperlink = link, shownLink = link, lines = {} }
         data.lines[1] = { leftText = name, type = env.Enum.TooltipDataLineType.ItemName }
+        local madeLine
+        if options.makes then
+            madeLine = { leftText = game.items[options.makes].name, type = env.Enum.TooltipDataLineType.ItemName }
+            data.lines[2] = madeLine
+        end
         for _, line in ipairs(options.native or {}) do
             data.lines[#data.lines + 1] = { leftText = line, type = 0 }
         end
@@ -996,6 +1004,12 @@ return function()
         end
         for _, callback in ipairs(nameLineCalls) do
             callback(tooltip, data.lines[1])
+        end
+        if madeLine then
+            table.insert(game.tooltip.lines, madeLine.leftText)
+            for _, callback in ipairs(options.makesUntold and {} or nameLineCalls) do
+                callback(tooltip, madeLine)
+            end
         end
         game.tooltip.data = data
         for _, line in ipairs(options.native or {}) do
