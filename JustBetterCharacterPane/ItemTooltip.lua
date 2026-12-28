@@ -5,6 +5,9 @@
 -- name, and the game goes on below them; nothing of the game's own tooltip data is changed. On a client that does
 -- not tell, the lines go at the foot of the tooltip.
 --
+-- A recipe's tooltip is the exception: the link the game gives for it is of the item the recipe makes. The figures
+-- are that item's, so they go below its name further down, or nowhere when the game does not tell of that line.
+--
 -- Other addons add figures of their own without announcing it. What the game's data and the finished tooltip show
 -- can be read, though, and is not said a second time.
 local _, ns = ...
@@ -121,6 +124,28 @@ local function holdsLine(data, nameLineData)
     return false
 end
 
+--- Whether the name line the game has just added is a later name of this data's than its first, and another name
+--- than that one: the name of what a recipe makes.
+local function holdsLaterName(data, nameLineData, firstName)
+    local lines = open(data.lines)
+    local name = Gear.visible(nameLineData.leftText)
+    if not lines or type(name) ~= "string" or name == firstName then
+        return false
+    end
+    local pastFirst = false
+    for i = 1, #lines do
+        local line = open(lines[i])
+        if line then
+            local isName = Gear.visible(line.type) == nameLine
+            if pastFirst and (line == nameLineData or (isName and Gear.visible(line.leftText) == name)) then
+                return true
+            end
+            pastFirst = pastFirst or isName
+        end
+    end
+    return false
+end
+
 --- The data of the tooltip that is being built or was built last.
 local function dataOf(tooltip)
     local building = open(tooltip.processingInfo)
@@ -153,24 +178,28 @@ end
 
 --- @return number? itemLevel nil for what is not gear, or not known
 --- @return number score 0 for an item that scores nothing, and with the gear score switched off
+--- @return boolean made The figures are not of the tooltip's own item: a recipe's tooltip is the recipe's, and the
+---   link the game gives for it is of what the recipe makes.
 local function figuresOf(tooltip, data)
     local itemId, _, itemString = ItemLink.parse(linkOf(tooltip, data))
     if not itemId or not itemString then
-        return nil, 0
+        return nil, 0, false
     end
     local _, _, _, equipLoc = C_Item.GetItemInfoInstant(itemId)
     if not GearScore.isGear(equipLoc) then
-        return nil, 0
+        return nil, 0, false
     end
     local itemLevel = Gear.visible(C_Item.GetDetailedItemLevelInfo(itemString))
     if type(itemLevel) ~= "number" or itemLevel <= 0 then
-        return nil, 0
+        return nil, 0, false
     end
+    local own = Gear.visible(data.id)
+    local made = type(own) == "number" and own ~= itemId
     local quality = Gear.visible(C_Item.GetItemQualityByID(itemId))
     if not ns.db.settings.showGearScore or type(quality) ~= "number" then
-        return itemLevel, 0
+        return itemLevel, 0, made
     end
-    return itemLevel, GearScore.item(itemLevel, quality, equipLoc)
+    return itemLevel, GearScore.item(itemLevel, quality, equipLoc), made
 end
 
 local function addLevel(tooltip, itemLevel)
@@ -182,6 +211,19 @@ local function addScore(tooltip, score)
     tooltip:AddLine(L.GEAR_SCORE .. " " .. score, gold[1], gold[2], gold[3])
 end
 
+--- Adds the lines below the name the game has just added, and notes on the entry which.
+local function place(tooltip, entry, itemLevel, score)
+    entry.level = not foreignLevel and not gameNamesLevel(entry.data)
+    entry.score = score > 0 and not foreignScore
+    if entry.level then
+        addLevel(tooltip, itemLevel)
+    end
+    if entry.score then
+        addScore(tooltip, score)
+    end
+    sayWhere("below the name")
+end
+
 local function isOurs(tooltip, data)
     return ns.db.settings.showItemTooltip and ours[tooltip] and Gear.visible(data.type) == itemType
 end
@@ -190,29 +232,35 @@ end
 local function onNameLine(tooltip, nameLineData)
     nameLineData = open(nameLineData)
     local data = nameLineData and dataOf(tooltip)
+    if not nameLineData or not data or not isOurs(tooltip, data) then
+        return
+    end
     local before = placed[tooltip]
-    -- A recipe's tooltip names a second item, the one it makes.
-    if not data or (before and before.data == data) or not isOurs(tooltip, data) then
+    if before and before.data == data then
+        -- A recipe's tooltip names a second item, the one it makes: the figures are that item's.
+        local made = before.made
+        if made and holdsLaterName(data, nameLineData, made.recipeName) then
+            before.made = nil
+            place(tooltip, before, made.itemLevel, made.score)
+        end
         return
     end
     placed[tooltip] = nil
     if not holdsLine(data, nameLineData) then
         return
     end
-    local itemLevel, score = figuresOf(tooltip, data)
+    local itemLevel, score, made = figuresOf(tooltip, data)
     if not itemLevel then
         return
     end
-    local level = not foreignLevel and not gameNamesLevel(data)
-    local hasScore = score > 0 and not foreignScore
-    if level then
-        addLevel(tooltip, itemLevel)
+    local entry = { data = data, level = false, score = false }
+    placed[tooltip] = entry
+    if made then
+        -- Below the recipe's own name they would read as the recipe's.
+        entry.made = { itemLevel = itemLevel, score = score, recipeName = Gear.visible(nameLineData.leftText) }
+        return
     end
-    if hasScore then
-        addScore(tooltip, score)
-    end
-    placed[tooltip] = { data = data, level = level, score = hasScore }
-    sayWhere("below the name")
+    place(tooltip, entry, itemLevel, score)
 end
 
 -- Runs for every finished item tooltip and again whenever the game rebuilds one.
@@ -236,9 +284,9 @@ local function onItemTooltip(tooltip, data)
         end
         return
     end
-    -- The name's turn never came: the lines go at the foot.
-    local itemLevel, score = figuresOf(tooltip, data)
-    if not itemLevel then
+    -- The name's turn never came: the lines go at the foot. Not on a recipe, where they are of what it makes.
+    local itemLevel, score, made = figuresOf(tooltip, data)
+    if not itemLevel or made then
         return
     end
     if levels == 0 then

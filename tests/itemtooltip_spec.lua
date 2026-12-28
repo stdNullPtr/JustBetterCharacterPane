@@ -117,6 +117,45 @@ t.test("the data of the tooltip shown before is not taken for the new item's", f
     noErrors(game)
 end)
 
+t.test("a recipe's tooltip gets the figures of what it makes below that item's name", function()
+    local game = start(nil, function(game)
+        game.item(300, { level = 55, quality = 1, equipLoc = "", name = "Pattern: Item 200" })
+    end)
+    t.equal(
+        below(game, 300, { makes = 200, native = { "Requires Leatherworking (250)" } }),
+        "Item 200 / Item Level 62 / Gear Score 70 / Requires Leatherworking (250)",
+        "not below the recipe's own name"
+    )
+    t.equal(
+        below(game, 300, { makes = 200, native = { "Item Level 62" } }),
+        "Item 200 / Gear Score 70 / Item Level 62",
+        "an item level the game names is not repeated"
+    )
+    t.equal(
+        below(game, 300, { makes = 200, makesUntold = true, native = { "Requires Leatherworking (250)" } }),
+        "Item 200 / Requires Leatherworking (250)",
+        "nothing where the game does not tell of the made item's name"
+    )
+    t.equal(below(game, 200), "Item Level 62 / Gear Score 70", "the made item's own tooltip is as before")
+    for _, line in ipairs(game.logged("info")) do
+        t.equal(line:find("another addon adds", 1, true), nil, "no other addon is seen in it")
+    end
+    noErrors(game)
+end)
+
+t.test("a recipe's tooltip gets nothing at the foot", function()
+    local game = start(nil, function(game)
+        game.item(300, { level = 55, quality = 1, equipLoc = "", name = "Pattern: Item 200" })
+        game.withoutLineCalls()
+    end)
+    t.equal(
+        below(game, 300, { makes = 200, native = { "Requires Leatherworking (250)" } }),
+        "Item 200 / Requires Leatherworking (250)",
+        "the figures would read as the recipe's"
+    )
+    noErrors(game)
+end)
+
 t.test("a line that only mentions the words is not taken for a figure", function()
     local game = start()
     below(
