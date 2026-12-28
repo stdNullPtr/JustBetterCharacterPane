@@ -9,7 +9,7 @@
 ## X-Curse-Project-ID: 1859796
 ## X-Wago-ID: jK81WeGy
 ## X-WoWI-ID: 27440
-## Version: 0.3.2
+## Version: 0.4.0-dev
 ## SavedVariables: JustBetterCharacterPaneDB
 
 Locales\enUS.lua
